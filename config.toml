@@ -314,3 +314,8 @@ depende = []
 [[pipeline.etapas]]
 nombre = "indicadores"
 depende = ["precios", "sec"]
+
+[log]
+# Un archivo por corrida: <carpeta>/<prefijo>_<AAAAMMDD_HHMMSS>[_parcial].log
+carpeta = "log"
+prefijo = "sp500"

@@ -11,7 +11,7 @@ Estructura:
 - `src/main.rs`: orquestador; lee argumentos y llama a `pipeline::correr`.
 - `src/pipeline.rs`: ordena las etapas por dependencias (`[pipeline]` en `config.toml`), corre en paralelo las independientes y detiene el pipeline si una etapa supera `max_fallidos`.
 - `src/config.rs`, `src/simbolos.rs`: configuración y lista de símbolos.
-- `src/comun/`: cliente HTTP con ritmo y reintentos (`http`), escritura atómica (`salida`), opciones de línea de comandos, informe de etapa y formato de tiempo.
+- `src/comun/`: cliente HTTP con ritmo y reintentos (`http`), escritura atómica (`salida`), opciones de línea de comandos, informe de etapa, formato de tiempo, consola (`consola`: banner, barras de progreso y reporte final) y registro (`registro`).
 - `config.toml`: todos los parámetros del proyecto.
 
 ## Prioridades
@@ -49,6 +49,8 @@ Este proyecto debe priorizar, en este orden de importancia cuando haya conflicto
 - Código y comentarios en español, con el encabezado de autor y fecha de los archivos nuevos; comentarios breves, solo el porqué.
 - Ejecutar: `cargo run --release` (todo el pipeline) o `cargo run --release -- precios sec` (solo esas etapas; las dependencias no elegidas se dan por cumplidas). Pruebas: `cargo test --release`. En Windows no se puede recompilar un `.exe` mientras corre: usar otra carpeta con `--target-dir` si hace falta.
 - Cada etapa expone `ejecutar(cfg, opciones) -> Resultado<Informe>`; una etapa nueva se registra en `src/pipeline.rs` y en `[[pipeline.etapas]]`. La lógica pura (cálculos, filtros) va en funciones con pruebas junto al código.
+- **Log por corrida** en `log/` (`[log]` en `config.toml`): `sp500_<AAAAMMDD_HHMMSS>[_parcial].log`, una línea por evento con nivel (`INFO`/`WARN`/`ERROR`) y etapa. Incluye los argumentos, el resultado de cada símbolo, cada intento fallido de una solicitud (con la URL), los símbolos omitidos o sin capitalización, los errores fatales y los pánicos. Para revisar una corrida: `grep -E "WARN|ERROR" log/<archivo>.log`. Un evento nuevo se registra con `registro::info/aviso/error(etapa, mensaje)`. `log/` no se versiona y no se borra automáticamente.
+- **Consola:** la salida por terminal es solo presentación (barras por etapa si hay terminal, líneas simples si se redirige); el detalle técnico va al log. Cada etapa devuelve en su `Informe` el `detalle` y los `avisos` que muestra el reporte final.
 - Los CSV de salida y `target/` son regenerables; no son parte del código. Todos los CSV se escriben de forma atómica (`comun::salida::Atomico`): el archivo anterior se conserva si la etapa falla.
 
 ## Notas de los datos

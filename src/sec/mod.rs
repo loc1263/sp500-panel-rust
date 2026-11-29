@@ -16,7 +16,8 @@ use crate::comun::http::Http;
 use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
 use crate::comun::salida::Atomico;
-use crate::comun::tiempo;
+use crate::comun::consola::{miles, Consola};
+use crate::comun::registro;
 use crate::config::Config;
 use crate::{simbolos, Resultado};
 
@@ -46,10 +47,18 @@ fn procesar(sec: &Http, cfg: &Config, simbolo: &str, cik: u64, corte: &str) -> R
     Ok(Salida { largo, n_largo, fund, n_fund })
 }
 
-pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
+pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Resultado<Informe> {
     let inicio = Instant::now();
+    let progreso = consola.etapa("sec");
     let s = &cfg.sec;
-    let sec = Arc::new(Http::nuevo(&s.user_agent, s.timeout_s, s.intervalo_ms, s.reintentos, s.espera_reintento_ms)?);
+    let sec = Arc::new(Http::nuevo(
+        "sec",
+        &s.user_agent,
+        s.timeout_s,
+        s.intervalo_ms,
+        s.reintentos,
+        s.espera_reintento_ms,
+    )?);
 
     let simbolos = simbolos::lista(cfg, opciones)?;
 
@@ -70,11 +79,22 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
         // La SEC escribe BRK-B donde el índice usa BRK.B.
         match ciks.get(&s.replace('.', "-")) {
             Some(&cik) => trabajo.push((s, cik)),
-            None => sin_cik.push(s),
+            None => {
+                registro::aviso("sec", format!("{s}: sin CIK en la SEC"));
+                sin_cik.push(s);
+            }
         }
     }
     let total = trabajo.len();
-    println!("{total} símbolos, formularios {} desde {corte}", cfg.sec.formularios.join(" y "));
+    registro::info(
+        "sec",
+        format!(
+            "iniciando: {total} símbolos, formularios {} desde {corte}, {} hilos",
+            cfg.sec.formularios.join(" y "),
+            cfg.sec.hilos
+        ),
+    );
+    progreso.iniciar(total);
 
     let trabajo = Arc::new(trabajo);
     let siguiente = Arc::new(AtomicUsize::new(0));
@@ -116,17 +136,20 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
         pendientes.insert(i, (simbolo, r));
         while let Some((simbolo, r)) = pendientes.remove(&proximo) {
             proximo += 1;
+            progreso.avanzar();
             match r {
                 Ok(s) => {
                     escritor.write_all(s.largo.as_bytes())?;
                     escritor_f.write_all(s.fund.as_bytes())?;
                     filas_total += s.n_largo;
                     fund_total += s.n_fund;
-                    println!("[sec {proximo}/{total}] {simbolo}: {} filas, {} períodos", s.n_largo, s.n_fund);
+                    registro::info("sec", format!("{simbolo}: {} filas, {} períodos", s.n_largo, s.n_fund));
                 }
                 Err(e) => {
-                    println!("[sec {proximo}/{total}] {simbolo}: error: {e}");
-                    errores.push(format!("{simbolo}: {e}"));
+                    let mensaje = format!("{simbolo}: {e}");
+                    registro::error("sec", &mensaje);
+                    progreso.error(&mensaje);
+                    errores.push(mensaje);
                 }
             }
         }
@@ -137,24 +160,26 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
         let _ = h.join();
     }
 
-    println!(
-        "{filas_total} filas de {} símbolos guardadas en {}",
-        total - errores.len(),
-        salida
-    );
-    println!("{fund_total} períodos guardados en {salida_fundamentales}");
-    if !sin_cik.is_empty() {
-        println!("Sin CIK en la SEC ({}): {}", sin_cik.len(), sin_cik.join(", "));
-    }
-    if !errores.is_empty() {
-        println!("Errores ({}):", errores.len());
-        for e in &errores {
-            println!("  {e}");
-        }
-    }
-    let duracion = inicio.elapsed();
-    println!("Tiempo total: {}", tiempo::formato(duracion));
+    let procesados = total - errores.len().min(total);
     let mut fallidos = errores;
     fallidos.extend(sin_cik.iter().map(|s| format!("{s}: sin CIK")));
-    Ok(Informe { etapa: "sec", procesados: total - fallidos.len().min(total), fallidos, duracion })
+    progreso.terminar(fallidos.is_empty());
+    registro::info(
+        "sec",
+        format!(
+            "terminado: {filas_total} filas en {salida}, {fund_total} períodos en {salida_fundamentales}, {} fallidos",
+            fallidos.len()
+        ),
+    );
+    Ok(Informe {
+        etapa: "sec",
+        procesados,
+        fallidos,
+        detalle: vec![
+            format!("{} filas → {salida}", miles(filas_total)),
+            format!("{} períodos → {salida_fundamentales}", miles(fund_total)),
+        ],
+        avisos: Vec::new(),
+        duracion: inicio.elapsed(),
+    })
 }

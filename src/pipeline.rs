@@ -7,17 +7,20 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Instant;
 
+use chrono::Local;
+
+use crate::comun::consola::{self, Consola};
 use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
-use crate::comun::tiempo;
+use crate::comun::{registro, tiempo};
 use crate::config::{Config, EtapaConfig};
 use crate::{indicadores, precios, sec, Resultado};
 
-fn ejecutar_etapa(nombre: &str, cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
+fn ejecutar_etapa(nombre: &str, cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Resultado<Informe> {
     match nombre {
-        "precios" => precios::ejecutar(cfg, opciones),
-        "sec" => sec::ejecutar(cfg, opciones),
-        "indicadores" => indicadores::ejecutar(cfg, opciones),
+        "precios" => precios::ejecutar(cfg, opciones, consola),
+        "sec" => sec::ejecutar(cfg, opciones, consola),
+        "indicadores" => indicadores::ejecutar(cfg, opciones, consola),
         otra => Err(format!("etapa desconocida: {otra}").into()),
     }
 }
@@ -27,9 +30,6 @@ fn ejecutar_etapa(nombre: &str, cfg: &Arc<Config>, opciones: &Opciones) -> Resul
 pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> Resultado<Vec<Informe>> {
     let inicio = Instant::now();
     let pipeline = &cfg.pipeline;
-    if opciones.parcial() {
-        println!("Modo parcial: los archivos se leen y escriben con el sufijo _parcial.");
-    }
     for s in seleccion {
         if !pipeline.etapas.iter().any(|e| &e.nombre == s) {
             return Err(format!("etapa desconocida: {s}").into());
@@ -41,6 +41,21 @@ pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> R
         .filter(|e| seleccion.is_empty() || seleccion.contains(&e.nombre))
         .collect();
     let elegidas: HashSet<String> = pendientes.iter().map(|e| e.nombre.clone()).collect();
+
+    let nombres: Vec<String> = pendientes.iter().map(|e| e.nombre.clone()).collect();
+    let modo = if opciones.parcial() { "parcial (archivos con sufijo _parcial)" } else { "completo" };
+    consola::banner(&Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), modo, &nombres, pipeline.paralelo);
+    registro::info(
+        "pipeline",
+        format!(
+            "modo {modo}; etapas {}; paralelo {}; máximo de fallidos {}",
+            nombres.join(", "),
+            pipeline.paralelo,
+            pipeline.max_fallidos
+        ),
+    );
+
+    let consola = Consola::nueva();
     let mut hechas: HashSet<String> = HashSet::new();
     let mut informes: Vec<Informe> = Vec::new();
     let mut error: Option<String> = None;
@@ -50,7 +65,8 @@ pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> R
             .into_iter()
             .partition(|e| e.depende.iter().all(|d| hechas.contains(d) || !elegidas.contains(d)));
         if listas.is_empty() {
-            return Err("dependencias circulares en [pipeline.etapas]".into());
+            error = Some("dependencias circulares en [pipeline.etapas]".to_string());
+            break;
         }
         pendientes = resto;
         if !pipeline.paralelo {
@@ -59,10 +75,11 @@ pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> R
             listas = vec![primera];
         }
 
+        let consola = &consola;
         let resultados: Vec<(String, Resultado<Informe>)> = thread::scope(|s| {
             let hilos: Vec<_> = listas
                 .iter()
-                .map(|e| (e.nombre.as_str(), s.spawn(move || ejecutar_etapa(&e.nombre, cfg, opciones))))
+                .map(|e| (e.nombre.as_str(), s.spawn(move || ejecutar_etapa(&e.nombre, cfg, opciones, consola))))
                 .collect();
             hilos
                 .into_iter()
@@ -76,39 +93,48 @@ pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> R
         for (nombre, r) in resultados {
             match r {
                 Ok(inf) if inf.fallidos.len() > pipeline.max_fallidos => {
-                    error.get_or_insert(format!(
-                        "la etapa {nombre} tuvo {} símbolos fallidos (máximo {}): {}",
+                    let mensaje = format!(
+                        "la etapa {nombre} tuvo {} símbolos fallidos (máximo permitido {})",
                         inf.fallidos.len(),
-                        pipeline.max_fallidos,
-                        inf.fallidos.join(", ")
-                    ));
+                        pipeline.max_fallidos
+                    );
+                    registro::error("pipeline", &mensaje);
+                    error.get_or_insert(mensaje);
                     informes.push(inf);
                 }
                 Ok(inf) => {
+                    registro::info(
+                        "pipeline",
+                        format!(
+                            "etapa {nombre} terminada: {} procesados, {} fallidos, {}",
+                            inf.procesados,
+                            inf.fallidos.len(),
+                            tiempo::formato(inf.duracion)
+                        ),
+                    );
                     hechas.insert(nombre);
                     informes.push(inf);
                 }
                 Err(e) => {
-                    error.get_or_insert(format!("la etapa {nombre} falló: {e}"));
+                    let mensaje = format!("la etapa {nombre} falló: {e}");
+                    registro::error("pipeline", &mensaje);
+                    error.get_or_insert(mensaje);
                 }
             }
         }
     }
 
-    println!("\nResumen del pipeline:");
-    for i in &informes {
-        println!(
-            "  {:<12} {:>5} procesados, {} fallidos, {}",
-            i.etapa,
-            i.procesados,
-            i.fallidos.len(),
-            tiempo::formato(i.duracion)
-        );
-    }
-    println!("  Tiempo total del pipeline: {}", tiempo::formato(inicio.elapsed()));
-
+    let total = inicio.elapsed();
+    let ruta_log = registro::ruta().map(|r| r.display().to_string());
+    consola::reporte(&informes, total, error.as_deref(), ruta_log.as_deref());
     match error {
-        Some(e) => Err(format!("pipeline detenido: {e}").into()),
-        None => Ok(informes),
+        Some(e) => {
+            registro::error("pipeline", format!("detenido tras {}: {e}", tiempo::formato(total)));
+            Err(e.into())
+        }
+        None => {
+            registro::info("pipeline", format!("terminado sin errores en {}", tiempo::formato(total)));
+            Ok(informes)
+        }
     }
 }

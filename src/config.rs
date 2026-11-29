@@ -21,6 +21,7 @@ pub struct Config {
     pub fundamentales: Fundamentales,
     pub indicadores: Indicadores,
     pub pipeline: Pipeline,
+    pub log: Log,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +62,13 @@ pub struct Sec {
     pub espera_reintento_ms: u64,
     pub timeout_s: u64,
     pub salida: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Log {
+    pub carpeta: String,
+    pub prefijo: String,
 }
 
 #[derive(Deserialize)]

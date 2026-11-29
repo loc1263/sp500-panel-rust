@@ -9,9 +9,11 @@ use std::time::{Duration, Instant};
 use reqwest::blocking::Client;
 use serde::de::DeserializeOwned;
 
+use super::registro;
 use crate::Resultado;
 
 pub struct Http {
+    nombre: String,
     cliente: Client,
     siguiente: Mutex<Instant>,
     intervalo: Duration,
@@ -21,7 +23,9 @@ pub struct Http {
 
 impl Http {
     // Con `intervalo_ms` = 0 no se limita el ritmo.
+    // `nombre` identifica la etapa en el registro.
     pub fn nuevo(
+        nombre: &str,
         user_agent: &str,
         timeout_s: u64,
         intervalo_ms: u64,
@@ -29,6 +33,7 @@ impl Http {
         espera_reintento_ms: u64,
     ) -> Resultado<Http> {
         Ok(Http {
+            nombre: nombre.to_string(),
             cliente: Client::builder()
                 .user_agent(user_agent)
                 .timeout(Duration::from_secs(timeout_s))
@@ -55,14 +60,16 @@ impl Http {
         }
     }
 
+    // `contexto` (símbolo o URL) acompaña cada intento fallido en el registro.
     // Ejecuta `f` hasta `reintentos` veces; cada intento respeta el ritmo y, si falla, espera más que el anterior.
-    pub fn reintentar<T>(&self, mut f: impl FnMut(&Client) -> Resultado<T>) -> Resultado<T> {
+    pub fn reintentar<T>(&self, contexto: &str, mut f: impl FnMut(&Client) -> Resultado<T>) -> Resultado<T> {
         let mut ultimo = None;
         for intento in 1..=self.reintentos {
             self.esperar_turno();
             match f(&self.cliente) {
                 Ok(v) => return Ok(v),
                 Err(e) => {
+                    registro::aviso(&self.nombre, format!("{contexto}: intento {intento}/{} falló: {e}", self.reintentos));
                     ultimo = Some(e);
                     thread::sleep(self.espera_reintento * intento);
                 }
@@ -72,6 +79,6 @@ impl Http {
     }
 
     pub fn json<T: DeserializeOwned>(&self, url: &str) -> Resultado<T> {
-        self.reintentar(|c| Ok(c.get(url).send()?.error_for_status()?.json()?))
+        self.reintentar(url, |c| Ok(c.get(url).send()?.error_for_status()?.json()?))
     }
 }

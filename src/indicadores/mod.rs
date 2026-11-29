@@ -2,7 +2,7 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-11-29
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
 use std::sync::Arc;
 use std::time::Instant;
@@ -10,7 +10,8 @@ use std::time::Instant;
 use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
 use crate::comun::salida::Atomico;
-use crate::comun::tiempo;
+use crate::comun::consola::{miles, Consola};
+use crate::comun::registro;
 use crate::config::Config;
 use crate::Resultado;
 
@@ -53,12 +54,17 @@ fn escribir(linea: &mut String, x: Option<f64>, fmt: Fmt, decimales: usize) {
     }
 }
 
-pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
+pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Resultado<Informe> {
     let inicio = Instant::now();
+    let progreso = consola.etapa("indicadores");
     let ind = &cfg.indicadores;
+    registro::info("indicadores", "iniciando: lectura de los CSV de entrada");
+    progreso.mensaje("leyendo CSV…");
     let e = lectura::leer(cfg, opciones)?;
     let salida = opciones.ruta(&ind.salida);
     let salida_valoracion = opciones.ruta(&ind.salida_valoracion);
+    registro::info("indicadores", format!("{} símbolos con fundamentales", e.grupos.len()));
+    progreso.iniciar(e.grupos.len());
 
     let mut escritor = Atomico::crear(&salida)?;
     let nombres: Vec<&str> = periodos::COLUMNAS.iter().map(|c| c.0).collect();
@@ -68,6 +74,7 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     let mut n_periodos = 0;
 
     for (simbolo, filas) in &e.grupos {
+        progreso.avanzar();
         let calculados = periodos::calcular(cfg, &e.col, filas);
         for p in &calculados {
             let mut linea = format!("{simbolo},{},{}", p.fin.format(&cfg.general.formato_fecha), p.nombre);
@@ -77,10 +84,24 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
             writeln!(escritor, "{linea}")?;
         }
         n_periodos += calculados.len();
+        registro::info("indicadores", format!("{simbolo}: {} períodos", calculados.len()));
 
         match calculados.last().and_then(|ultimo| valoracion::valorar(cfg, &e, simbolo, filas, ultimo)) {
-            Some(v) => valoraciones.push(v),
-            None => omitidos.push(simbolo.clone()),
+            Some(v) => {
+                // Solo se avisa lo que deja la capitalización vacía; "sin_verificar" es informativo.
+                match v.cabecera[3].as_str() {
+                    "inconsistente" | "sin_acciones" => registro::aviso(
+                        "indicadores",
+                        format!("{simbolo}: sin capitalización, verificación de acciones {}", v.cabecera[3]),
+                    ),
+                    otra => registro::info("indicadores", format!("{simbolo}: verificación de acciones {otra}")),
+                }
+                valoraciones.push(v);
+            }
+            None => {
+                registro::aviso("indicadores", format!("{simbolo}: omitido de la valoración (sin año fiscal completo o sin precios)"));
+                omitidos.push(simbolo.clone());
+            }
         }
     }
     escritor.cerrar()?;
@@ -91,27 +112,44 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     let mut escritor_v = Atomico::crear(&salida_valoracion)?;
     let nombres_v: Vec<&str> = primera.campos.iter().map(|c| c.0.as_str()).collect();
     writeln!(escritor_v, "Symbol,PriceDate,PeriodEnd,SharesCheck,{}", nombres_v.join(","))?;
+    let mut verificacion: BTreeMap<String, usize> = BTreeMap::new();
     for v in &valoraciones {
         let mut linea = v.cabecera.join(",");
         for (_, x, fmt) in &v.campos {
             escribir(&mut linea, *x, *fmt, ind.decimales);
         }
         writeln!(escritor_v, "{linea}")?;
+        *verificacion.entry(v.cabecera[3].clone()).or_default() += 1;
     }
     escritor_v.cerrar()?;
 
-    println!("{n_periodos} períodos de {} símbolos guardados en {}", e.grupos.len(), salida);
-    println!("{} valoraciones guardadas en {}", valoraciones.len(), salida_valoracion);
+    progreso.terminar(true);
+    let resumen_acciones = verificacion.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(" · ");
+    registro::info(
+        "indicadores",
+        format!("terminado: {n_periodos} períodos en {salida}, {} valoraciones en {salida_valoracion}", valoraciones.len()),
+    );
+    registro::info("indicadores", format!("verificación de acciones: {resumen_acciones}"));
+    let mut avisos = Vec::new();
     if !omitidos.is_empty() {
-        println!(
-            "Sin año fiscal completo o sin precios, omitidos de la valoración ({}): {}",
+        avisos.push(format!(
+            "{} omitidos de la valoración (sin año fiscal completo o sin precios): {}",
             omitidos.len(),
             omitidos.join(", ")
-        );
+        ));
     }
-    let duracion = inicio.elapsed();
-    println!("Tiempo total: {}", tiempo::formato(duracion));
-    Ok(Informe { etapa: "indicadores", procesados: valoraciones.len(), fallidos: Vec::new(), duracion })
+    Ok(Informe {
+        etapa: "indicadores",
+        procesados: valoraciones.len(),
+        fallidos: Vec::new(),
+        detalle: vec![
+            format!("{} períodos → {salida}", miles(n_periodos)),
+            format!("{} valoraciones → {salida_valoracion}", miles(valoraciones.len())),
+            format!("verificación de acciones: {resumen_acciones}"),
+        ],
+        avisos,
+        duracion: inicio.elapsed(),
+    })
 }
 
 #[cfg(test)]

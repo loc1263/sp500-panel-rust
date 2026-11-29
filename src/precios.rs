@@ -17,7 +17,8 @@ use crate::comun::http::Http;
 use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
 use crate::comun::salida::Atomico;
-use crate::comun::tiempo;
+use crate::comun::consola::{miles, Consola};
+use crate::comun::registro;
 use crate::config::Config;
 use crate::{simbolos, Resultado};
 
@@ -143,10 +144,12 @@ fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<Descarg
     Ok(Descarga { precios: salida, splits: texto_splits, n_splits: splits.len() })
 }
 
-pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
+pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Resultado<Informe> {
     let inicio = Instant::now();
+    let progreso = consola.etapa("precios");
     let p = &cfg.precios;
     let http = Arc::new(Http::nuevo(
+        "precios",
         &p.user_agent,
         p.timeout_s,
         p.intervalo_ms,
@@ -156,7 +159,11 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
 
     let simbolos = Arc::new(simbolos::lista(cfg, opciones)?);
     let total = simbolos.len();
-    println!("{total} símbolos del S&P 500");
+    registro::info(
+        "precios",
+        format!("iniciando: {total} símbolos, {} hilos, rango {}, intervalo {}", p.hilos, p.rango, p.intervalo),
+    );
+    progreso.iniciar(total);
 
     let siguiente = Arc::new(AtomicUsize::new(0));
     let (tx, rx) = mpsc::channel::<(String, Resultado<Descarga>)>();
@@ -168,7 +175,7 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
             thread::spawn(move || loop {
                 let i = siguiente.fetch_add(1, Ordering::SeqCst);
                 let Some(s) = simbolos.get(i) else { break };
-                let r = http.reintentar(|c| descargar(c, &cfg, s));
+                let r = http.reintentar(s, |c| descargar(c, &cfg, s));
                 if tx.send((s.clone(), r)).is_err() {
                     break;
                 }
@@ -179,15 +186,19 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
 
     let mut resultados = Vec::new();
     let mut fallidos = Vec::new();
-    for (hecho, (simbolo, r)) in rx.iter().enumerate() {
+    for (simbolo, r) in rx.iter() {
+        progreso.avanzar();
         match r {
-            Ok(filas) => {
-                println!("[precios {}/{total}] {simbolo}", hecho + 1);
-                resultados.push((simbolo, filas));
+            Ok(d) => {
+                let filas = d.precios.bytes().filter(|&b| b == b'\n').count();
+                registro::info("precios", format!("{simbolo}: {filas} filas, {} splits", d.n_splits));
+                resultados.push((simbolo, d));
             }
             Err(e) => {
-                eprintln!("[precios {}/{total}] {simbolo}: error: {e}", hecho + 1);
-                fallidos.push(simbolo);
+                let mensaje = format!("{simbolo}: {e}");
+                registro::error("precios", &mensaje);
+                progreso.error(&mensaje);
+                fallidos.push(mensaje);
             }
         }
     }
@@ -213,13 +224,18 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     escritor.cerrar()?;
     escritor_s.cerrar()?;
 
-    println!("{n} filas de {} símbolos guardadas en {}", resultados.len(), salida);
-    println!("{n_splits} splits guardados en {salida_splits}");
-    if !fallidos.is_empty() {
-        fallidos.sort();
-        println!("Fallaron {}: {}", fallidos.len(), fallidos.join(", "));
-    }
-    let duracion = inicio.elapsed();
-    println!("Tiempo total: {}", tiempo::formato(duracion));
-    Ok(Informe { etapa: "precios", procesados: resultados.len(), fallidos, duracion })
+    progreso.terminar(fallidos.is_empty());
+    registro::info(
+        "precios",
+        format!("terminado: {n} filas en {salida}, {n_splits} splits en {salida_splits}, {} fallidos", fallidos.len()),
+    );
+    fallidos.sort();
+    Ok(Informe {
+        etapa: "precios",
+        procesados: resultados.len(),
+        fallidos,
+        detalle: vec![format!("{} filas → {salida}", miles(n)), format!("{} splits → {salida_splits}", miles(n_splits))],
+        avisos: Vec::new(),
+        duracion: inicio.elapsed(),
+    })
 }
