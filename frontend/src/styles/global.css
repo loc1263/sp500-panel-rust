@@ -1,39 +1,24 @@
 /* Estilos globales del sitio. Autor: Luis Oyanader C + Claude · Fecha: 2026-11-29 */
 
 :root {
+  /* Automático: sigue el tema del sistema. El botón de la barra fuerza uno de los dos con data-tema. */
   color-scheme: light dark;
-  --fg: #1f2933;
-  --sub: #5f6c7b;
-  --borde: #dde3ea;
-  --fondo: #f5f7fa;
-  --tarjeta: #ffffff;
-  --cabecera: #eef2f6;
-  --hover: #f7f9fc;
-  --acento: #1f6feb;
-  --aviso-fondo: #fff8e1;
-  --aviso-borde: #f0d98a;
-  --sube: #137333;
-  --baja: #c5221f;
-  --nueva: #1a56c4;
+  --fg: light-dark(#1f2933, #e6e9ee);
+  --sub: light-dark(#5f6c7b, #9aa7b5);
+  --borde: light-dark(#dde3ea, #2d3643);
+  --fondo: light-dark(#f5f7fa, #0f141a);
+  --tarjeta: light-dark(#ffffff, #161d26);
+  --cabecera: light-dark(#eef2f6, #1e2733);
+  --hover: light-dark(#f7f9fc, #1b2430);
+  --acento: light-dark(#1f6feb, #5b9dff);
+  --aviso-fondo: light-dark(#fff8e1, #3a3320);
+  --aviso-borde: light-dark(#f0d98a, #6b5a1e);
+  --sube: light-dark(#137333, #5bd08a);
+  --baja: light-dark(#c5221f, #ff8a80);
+  --nueva: light-dark(#1a56c4, #7fb2ff);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #e6e9ee;
-    --sub: #9aa7b5;
-    --borde: #2d3643;
-    --fondo: #0f141a;
-    --tarjeta: #161d26;
-    --cabecera: #1e2733;
-    --hover: #1b2430;
-    --acento: #5b9dff;
-    --aviso-fondo: #3a3320;
-    --aviso-borde: #6b5a1e;
-    --sube: #5bd08a;
-    --baja: #ff8a80;
-    --nueva: #7fb2ff;
-  }
-}
+:root[data-tema='claro'] { color-scheme: light; }
+:root[data-tema='oscuro'] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 body {
@@ -48,6 +33,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 24px 16px 48px; }
 
 .nav { background: var(--tarjeta); border-bottom: 1px solid var(--borde); }
 .nav .dentro { max-width: 1400px; margin: 0 auto; padding: 0 16px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.nav .tema { margin-left: auto; margin-right: 0; padding: 4px 10px; font-size: 13px; }
 .nav .marca { font-weight: 700; margin-right: 16px; color: var(--fg); padding: 12px 0; }
 .nav a.enlace { padding: 12px 10px; color: var(--sub); border-bottom: 2px solid transparent; }
 .nav a.enlace:hover { color: var(--fg); text-decoration: none; }

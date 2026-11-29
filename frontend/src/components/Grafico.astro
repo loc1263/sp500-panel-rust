@@ -20,7 +20,11 @@ const json = JSON.stringify(spec).replace(/</g, '\\u003c');
   import Plotly from 'plotly.js-dist-min';
 
   type Objeto = Record<string, unknown>;
-  const oscuro = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+  // Tema elegido con el botón (data-tema) o, en automático, el del sistema.
+  const oscuro = () => {
+    const tema = document.documentElement.dataset.tema;
+    return tema ? tema === 'oscuro' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  };
   // Los colores dependen del tema del sistema; el fondo es transparente para tomar el de la tarjeta.
   const base = (): Objeto => ({
     font: { family: 'Segoe UI, system-ui, sans-serif', size: 12, color: oscuro() ? '#e6e9ee' : '#1f2933' },
@@ -65,10 +69,12 @@ const json = JSON.stringify(spec).replace(/</g, '\\u003c');
   );
   document.querySelectorAll<HTMLElement>('.grafico').forEach((el) => observador.observe(el));
 
-  // Si el sistema cambia de tema, los gráficos ya dibujados se vuelven a pintar con los colores nuevos.
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  // Si cambia el tema (botón o sistema), los gráficos ya dibujados se vuelven a pintar con los colores nuevos.
+  const repintar = () => {
     document.querySelectorAll<HTMLElement>('.grafico').forEach((el) => {
       if (el.classList.contains('js-plotly-plot')) dibujar(el);
     });
-  });
+  };
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repintar);
+  window.addEventListener('tema-cambiado', repintar);
 </script>

@@ -33,6 +33,13 @@ const activo = (ruta: string) => (ruta === '/' ? actual === url('/') : actual.st
     <meta name="description" content="Screening, riesgo y retorno y fichas de las empresas del S&P 500" />
     <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
     <title>{titulo} · S&P 500</title>
+    <!-- Aplica el tema guardado antes de pintar la página, para que no parpadee. -->
+    <script is:inline>
+      try {
+        var tema = localStorage.getItem('tema');
+        if (tema === 'claro' || tema === 'oscuro') document.documentElement.dataset.tema = tema;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <nav class="nav">
@@ -41,6 +48,7 @@ const activo = (ruta: string) => (ruta === '/' ? actual === url('/') : actual.st
         {enlaces.map(([texto, ruta]) => (
           <a class={`enlace${activo(ruta) ? ' activo' : ''}`} href={url(ruta)}>{texto}</a>
         ))}
+        <button type="button" id="boton-tema" class="boton tema" title="Cambiar el tema de color (automático, claro u oscuro)"></button>
       </div>
     </nav>
     <main>
@@ -55,3 +63,35 @@ const activo = (ruta: string) => (ruta === '/' ? actual === url('/') : actual.st
     </main>
   </body>
 </html>
+
+<script>
+  // Alterna entre automático (sigue al sistema), claro y oscuro, y recuerda la elección en este navegador.
+  type Tema = 'auto' | 'claro' | 'oscuro';
+  const ORDEN: Tema[] = ['auto', 'claro', 'oscuro'];
+  const ETIQUETAS: Record<Tema, string> = { auto: '◐ Auto', claro: '☀ Claro', oscuro: '☾ Oscuro' };
+  const raiz = document.documentElement;
+  const boton = document.getElementById('boton-tema')!;
+
+  const actual = (): Tema => (raiz.dataset.tema as Tema | undefined) ?? 'auto';
+  const mostrar = () => (boton.textContent = ETIQUETAS[actual()]);
+
+  boton.addEventListener('click', () => {
+    const siguiente = ORDEN[(ORDEN.indexOf(actual()) + 1) % ORDEN.length];
+    try {
+      if (siguiente === 'auto') {
+        delete raiz.dataset.tema;
+        localStorage.removeItem('tema');
+      } else {
+        raiz.dataset.tema = siguiente;
+        localStorage.setItem('tema', siguiente);
+      }
+    } catch {
+      // Sin almacenamiento (modo privado): el tema vale solo para esta página.
+      if (siguiente === 'auto') delete raiz.dataset.tema;
+      else raiz.dataset.tema = siguiente;
+    }
+    mostrar();
+    window.dispatchEvent(new Event('tema-cambiado'));
+  });
+  mostrar();
+</script>
