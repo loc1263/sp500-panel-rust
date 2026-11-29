@@ -5,6 +5,8 @@
 use reqwest::blocking::Client;
 use serde::Deserialize;
 
+use crate::comun::opciones::Opciones;
+use crate::config::Config;
 use crate::Resultado;
 
 #[derive(Deserialize)]
@@ -19,6 +21,18 @@ pub fn obtener_simbolos(cliente: &Client, url: &str) -> Resultado<Vec<String>> {
     let mut simbolos = Vec::new();
     for fila in lector.deserialize::<Constituyente>() {
         simbolos.push(fila?.simbolo);
+    }
+    Ok(simbolos)
+}
+
+// Símbolos a procesar: los indicados por línea de comandos o, si no, el S&P 500; con `--limite` se recorta.
+pub fn lista(cfg: &Config, opciones: &Opciones) -> Resultado<Vec<String>> {
+    let mut simbolos = match &opciones.simbolos {
+        Some(s) => s.clone(),
+        None => obtener_simbolos(&Client::new(), &cfg.general.url_constituyentes)?,
+    };
+    if let Some(n) = opciones.limite {
+        simbolos.truncate(n);
     }
     Ok(simbolos)
 }
