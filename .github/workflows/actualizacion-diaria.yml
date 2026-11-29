@@ -66,7 +66,7 @@ jobs:
       - name: Exportar los datos para el sitio
         run: python -m analisis exportar
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: datos-web
           path: backend/output/web
@@ -74,7 +74,7 @@ jobs:
 
       - name: Guardar el log de la corrida
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: log
           path: backend/log
@@ -95,12 +95,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: datos-web
           path: backend/output/web
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -114,7 +114,7 @@ jobs:
           SITE_BASE: /${{ github.event.repository.name }}
         run: npm run build
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist
 
