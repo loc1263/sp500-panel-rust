@@ -20,6 +20,7 @@ pub struct Config {
     pub sec: Sec,
     pub fundamentales: Fundamentales,
     pub indicadores: Indicadores,
+    pub pipeline: Pipeline,
 }
 
 #[derive(Deserialize)]
@@ -60,6 +61,22 @@ pub struct Sec {
     pub espera_reintento_ms: u64,
     pub timeout_s: u64,
     pub salida: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pipeline {
+    pub paralelo: bool,
+    pub max_fallidos: usize,
+    pub etapas: Vec<EtapaConfig>,
+}
+
+// Una etapa corre cuando terminaron todas las etapas de las que depende.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EtapaConfig {
+    pub nombre: String,
+    pub depende: Vec<String>,
 }
 
 #[derive(Deserialize)]

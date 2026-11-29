@@ -182,11 +182,11 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     for (hecho, (simbolo, r)) in rx.iter().enumerate() {
         match r {
             Ok(filas) => {
-                println!("[{}/{total}] {simbolo}", hecho + 1);
+                println!("[precios {}/{total}] {simbolo}", hecho + 1);
                 resultados.push((simbolo, filas));
             }
             Err(e) => {
-                eprintln!("[{}/{total}] {simbolo}: error: {e}", hecho + 1);
+                eprintln!("[precios {}/{total}] {simbolo}: error: {e}", hecho + 1);
                 fallidos.push(simbolo);
             }
         }

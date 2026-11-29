@@ -296,3 +296,21 @@ dias_antes = 91
 [[indicadores.posiciones]]
 periodo = "FY"
 dias_antes = 0
+
+[pipeline]
+# Las etapas sin dependencia pendiente corren al mismo tiempo si paralelo = true.
+paralelo = true
+# Máximo de símbolos fallidos en una etapa para seguir con las que dependen de ella.
+max_fallidos = 5
+
+[[pipeline.etapas]]
+nombre = "precios"
+depende = []
+
+[[pipeline.etapas]]
+nombre = "sec"
+depende = []
+
+[[pipeline.etapas]]
+nombre = "indicadores"
+depende = ["precios", "sec"]

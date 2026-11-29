@@ -7,6 +7,7 @@ use std::error::Error;
 pub mod comun;
 pub mod config;
 pub mod indicadores;
+pub mod pipeline;
 pub mod precios;
 pub mod sec;
 pub mod simbolos;

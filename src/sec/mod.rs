@@ -120,10 +120,10 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
                     escritor_f.write_all(s.fund.as_bytes())?;
                     filas_total += s.n_largo;
                     fund_total += s.n_fund;
-                    println!("[{proximo}/{total}] {simbolo}: {} filas, {} períodos", s.n_largo, s.n_fund);
+                    println!("[sec {proximo}/{total}] {simbolo}: {} filas, {} períodos", s.n_largo, s.n_fund);
                 }
                 Err(e) => {
-                    println!("[{proximo}/{total}] {simbolo}: error: {e}");
+                    println!("[sec {proximo}/{total}] {simbolo}: error: {e}");
                     errores.push(format!("{simbolo}: {e}"));
                 }
             }
