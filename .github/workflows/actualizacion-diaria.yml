@@ -66,7 +66,7 @@ jobs:
       - name: Exportar los datos para el sitio
         run: python -m analisis exportar
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: datos-web
           path: backend/output/web
@@ -74,7 +74,7 @@ jobs:
 
       - name: Guardar el log de la corrida
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: log
           path: backend/log
