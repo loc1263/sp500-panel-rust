@@ -1,0 +1,97 @@
+---
+// Conejito animado en el borde inferior: camina, se aleja del cursor y saluda al hacerle clic.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+---
+
+<script>
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const VEL_CAMINAR = 40; // px/s
+    const VEL_HUIR = 95; // px/s
+    const RADIO_HUIDA = 200; // px
+    const ANCHO_CONEJO = 40; // px
+
+    const raiz = document.createElement('div');
+    raiz.className = 'conejito';
+    raiz.innerHTML =
+      '<button type="button" class="cuerpo" aria-label="Conejito"><span class="giro"><span class="salto">🐇</span></span></button>';
+    document.body.append(raiz);
+
+    const cuerpo = raiz.querySelector<HTMLElement>('.cuerpo')!;
+    const giro = raiz.querySelector<HTMLElement>('.giro')!;
+    const salto = raiz.querySelector<HTMLElement>('.salto')!;
+
+    let x = 0;
+    let direccion = 1;
+    let saludando = false;
+    let encima = false;
+    let cursor: { x: number; y: number } | null = null;
+    let anterior = performance.now();
+    let temporizador: ReturnType<typeof setTimeout>;
+
+    window.addEventListener('mousemove', (e) => (cursor = { x: e.clientX, y: e.clientY }));
+    cuerpo.addEventListener('mouseenter', () => (encima = true));
+    cuerpo.addEventListener('mouseleave', () => (encima = false));
+    cuerpo.addEventListener('click', () => {
+      saludando = true;
+      let cartel = raiz.querySelector('.cartel');
+      if (!cartel) {
+        cartel = document.createElement('div');
+        cartel.className = 'cartel';
+        cartel.setAttribute('role', 'status');
+        cartel.textContent = '¡Hola! 👋';
+        raiz.prepend(cartel);
+      }
+      clearTimeout(temporizador);
+      temporizador = setTimeout(() => {
+        saludando = false;
+        cartel.remove();
+      }, 2500);
+    });
+
+    const cuadro = (ahora: number) => {
+      const dt = Math.min((ahora - anterior) / 1000, 0.1);
+      anterior = ahora;
+      const limite = Math.max(window.innerWidth - ANCHO_CONEJO, 0);
+      let paso = 0;
+
+      if (!saludando) {
+        const dx = cursor ? x + ANCHO_CONEJO / 2 - cursor.x : 0;
+        const dy = cursor ? window.innerHeight - ANCHO_CONEJO / 2 - cursor.y : 0;
+        if (cursor && !encima && Math.hypot(dx, dy) < RADIO_HUIDA) {
+          // Huye del cursor, salvo que ya esté contra el borde de ese lado.
+          const sentido = dx >= 0 ? 1 : -1;
+          if ((sentido > 0 && x < limite) || (sentido < 0 && x > 0)) paso = sentido * VEL_HUIR * dt;
+          else direccion = -sentido;
+        } else {
+          if (x >= limite) direccion = -1;
+          else if (x <= 0) direccion = 1;
+          paso = direccion * VEL_CAMINAR * dt;
+        }
+      }
+
+      if (paso) direccion = Math.sign(paso);
+      x = Math.max(0, Math.min(x + paso, limite));
+      salto.classList.toggle('andando', paso !== 0);
+      giro.style.transform = `scaleX(${-direccion})`;
+      raiz.style.transform = `translateX(${x}px)`;
+      requestAnimationFrame(cuadro);
+    };
+    requestAnimationFrame(cuadro);
+  }
+</script>
+
+<style is:global>
+  .conejito { position: fixed; left: 0; bottom: 0; z-index: 50; font-size: 2rem; line-height: 1; pointer-events: none; }
+  .conejito .cuerpo { display: block; padding: 0; border: 0; background: none; font: inherit; line-height: inherit; cursor: pointer; pointer-events: auto; }
+  .conejito .giro, .conejito .salto { display: block; }
+  .conejito .andando { animation: salto 0.3s ease-out infinite alternate; }
+  .conejito .cartel {
+    position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 4px; padding: 4px 10px;
+    white-space: nowrap; font-size: 0.9rem; color: var(--fg); background: var(--tarjeta);
+    border: 1px solid var(--borde); border-radius: 8px; box-shadow: 0 2px 6px #0003;
+  }
+  @keyframes salto { from { transform: translateY(0); } to { transform: translateY(-0.5rem); } }
+  @media (prefers-reduced-motion: reduce) { .conejito { display: none; } }
+  @media print { .conejito { display: none; } }
+</style>

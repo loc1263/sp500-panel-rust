@@ -1,5 +1,7 @@
 # Panel de datos del S&P 500
 
+**Sitio:** https://loc1263.github.io/sp500-panel-rust/
+
 Descarga cada día los precios y los estados financieros de las empresas del S&P 500, calcula indicadores de calidad,
 valor, riesgo y retorno, y publica un sitio estático con screening, análisis de riesgo, carteras de gestores y una
 ficha por empresa.

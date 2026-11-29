@@ -169,7 +169,7 @@ export function perfilSector(f: Ficha): Spec {
       hovertemplate: '%{y}: percentil %{x:.0f}<extra></extra>',
     }],
     layout: {
-      xaxis: { title: { text: 'Percentil dentro del sector (100 = mejor)' }, range: [0, 110] },
+      xaxis: { title: { text: 'Percentil (100 = mejor)' }, range: [0, 110] },
       yaxis: { autorange: 'reversed' },
       margin: { l: 10, r: 30, t: 20, b: 50 }, // el margen izquierdo se ajusta solo a la longitud de las etiquetas
       shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: 50, x1: 50, y0: 0, y1: 1, line: { dash: 'dot', color: '#888888' } }],

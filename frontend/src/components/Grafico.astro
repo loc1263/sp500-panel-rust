@@ -20,14 +20,15 @@ const json = JSON.stringify(spec).replace(/</g, '\\u003c');
   import Plotly from 'plotly.js-dist-min';
 
   type Objeto = Record<string, unknown>;
-  // Tema elegido con el botón (data-tema) o, en automático, el del sistema.
+  // Tema elegido con el botón (data-tema); en automático, el del sistema.
   const oscuro = () => {
     const tema = document.documentElement.dataset.tema;
-    return tema ? tema === 'oscuro' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (tema === 'auto') return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return tema === 'oscuro';
   };
   // Los colores dependen del tema del sistema; el fondo es transparente para tomar el de la tarjeta.
-  const base = (): Objeto => ({
-    font: { family: 'Segoe UI, system-ui, sans-serif', size: 12, color: oscuro() ? '#e6e9ee' : '#1f2933' },
+  const base = (angosto: boolean): Objeto => ({
+    font: { family: 'Segoe UI, system-ui, sans-serif', size: angosto ? 10 : 12, color: oscuro() ? '#e6e9ee' : '#1f2933' },
     margin: { l: 60, r: 20, t: 30, b: 50 },
     legend: { orientation: 'h', y: -0.2 },
     paper_bgcolor: 'rgba(0,0,0,0)',
@@ -50,7 +51,7 @@ const json = JSON.stringify(spec).replace(/</g, '\\u003c');
 
   function dibujar(el: HTMLElement) {
     const spec = JSON.parse(el.nextElementSibling!.textContent!) as { data: unknown[]; layout: Objeto };
-    const layout = mezclar(base(), spec.layout);
+    const layout = mezclar(base(el.clientWidth < 500), spec.layout);
     for (const clave of Object.keys(layout).filter((k) => /^[xy]axis\d*$/.test(k))) layout[clave] = mezclar(ejes(), layout[clave] as Objeto);
     for (const clave of ['xaxis', 'yaxis']) if (!(clave in layout)) layout[clave] = ejes();
     Plotly.newPlot(el, spec.data, layout, { displaylogo: false, responsive: true });

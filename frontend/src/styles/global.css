@@ -1,8 +1,8 @@
 /* Estilos globales del sitio. Autor: Luis Oyanader C + Claude · Fecha: 2026-11-29 */
 
 :root {
-  /* Automático: sigue el tema del sistema. El botón de la barra fuerza uno de los dos con data-tema. */
-  color-scheme: light dark;
+  /* Claro por defecto. El botón de la barra elige con data-tema: claro, oscuro o auto (sigue al sistema). */
+  color-scheme: light;
   --fg: light-dark(#1f2933, #e6e9ee);
   --sub: light-dark(#5f6c7b, #9aa7b5);
   --borde: light-dark(#dde3ea, #2d3643);
@@ -17,8 +17,8 @@
   --baja: light-dark(#c5221f, #ff8a80);
   --nueva: light-dark(#1a56c4, #7fb2ff);
 }
-:root[data-tema='claro'] { color-scheme: light; }
 :root[data-tema='oscuro'] { color-scheme: dark; }
+:root[data-tema='auto'] { color-scheme: light dark; }
 
 * { box-sizing: border-box; }
 body {
