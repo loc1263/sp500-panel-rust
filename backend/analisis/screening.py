@@ -2,7 +2,6 @@
 # Autor: Luis Oyanader C + Claude
 # Fecha: 2026-11-29
 
-import numpy as np
 import pandas as pd
 
 from .datos import Datos, ultimo_periodo
@@ -31,7 +30,9 @@ def percentil_metrica(df: pd.DataFrame, m: dict, min_sector: int) -> pd.Series:
     return percentil(v, df["Sector"], min_sector)
 
 
-def puntaje_eje(df: pd.DataFrame, grupos: list[dict], min_sector: int, min_grupos: int) -> tuple[pd.Series, pd.DataFrame]:
+def puntaje_eje(
+    df: pd.DataFrame, grupos: list[dict], min_sector: int, min_grupos: int
+) -> tuple[pd.Series, pd.DataFrame]:
     """Puntaje del eje (promedio de sus grupos) y los percentiles de cada métrica."""
     pcts = pd.DataFrame(index=df.index)
     puntajes_grupo = {}
@@ -75,7 +76,10 @@ def alertas(df: pd.DataFrame, a: dict) -> pd.Series:
     reglas = [
         (f"P/E < {a['pe_minimo']:g}x", (df["PE"] > 0) & (df["PE"] < a["pe_minimo"])),
         (f"FCF yield > {a['fcf_yield_maximo']:.0%}", df["FCFYield"] > a["fcf_yield_maximo"]),
-        (f"crec. ingresos > {a['crecimiento_ingresos_maximo']:.0%}", df["Crec_Ingresos_TTM"] > a["crecimiento_ingresos_maximo"]),
+        (
+            f"crec. ingresos > {a['crecimiento_ingresos_maximo']:.0%}",
+            df["Crec_Ingresos_TTM"] > a["crecimiento_ingresos_maximo"],
+        ),
         (f"ROE > {a['roe_maximo']:.0%}", df["ROE"] > a["roe_maximo"]),
         ("acciones s/verificar", df["SharesCheck"] == "sin_verificar"),
         ("acciones: promedio diluido", df["SharesCheck"] == "promedio_diluido"),

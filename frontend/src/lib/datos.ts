@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Empresa, Ficha, Mercado, Meta } from './tipos';
+import { validarFicha, validarMeta } from './validar';
 
 const VERSION_ESPERADA = 1;
 const carpeta = join(process.cwd(), 'src', 'data');
@@ -20,9 +21,12 @@ if (meta.version !== VERSION_ESPERADA) {
 
 export const empresas = leer<Empresa[]>('empresas.json');
 export const mercado = leer<Mercado>('mercado.json');
+validarMeta(meta, empresas, mercado);
 
 export function ficha(simbolo: string): Ficha {
-  return leer<Ficha>(`fichas/${simbolo}.json`);
+  const f = leer<Ficha>(`fichas/${simbolo}.json`);
+  validarFicha(f, meta.fechas);
+  return f;
 }
 
 export function mediana(valores: (number | null)[]): number | null {

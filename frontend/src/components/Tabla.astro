@@ -9,13 +9,21 @@ interface Props {
   filas: unknown[];
   ordenable?: boolean;
   id?: string;
+  // Nombre del archivo CSV; con él se muestra el botón de descarga (solo exporta las filas visibles).
+  descargable?: string;
 }
-const { columnas, filas, ordenable = false, id } = Astro.props;
+const { columnas, filas, ordenable = false, id, descargable } = Astro.props;
 
 // Valor crudo para ordenar: los números se comparan como números y el texto sin distinguir mayúsculas.
 const crudo = (v: unknown) => (typeof v === 'number' ? String(v) : v == null ? '' : String(v).toLowerCase());
 ---
 
+<div class="contenedor-tabla">
+{descargable && (
+  <div class="barra-tabla">
+    <button type="button" class="boton" data-csv={descargable}>Descargar CSV</button>
+  </div>
+)}
 <div class="tabla">
   <table id={id} data-ordenable={ordenable ? '' : undefined}>
     <thead>
@@ -40,8 +48,33 @@ const crudo = (v: unknown) => (typeof v === 'number' ? String(v) : v == null ? '
     </tbody>
   </table>
 </div>
+</div>
 
 <script>
+  // Descarga las filas visibles como CSV (UTF-8 con BOM para que Excel respete los acentos). Los números salen
+  // sin formato y los datos ausentes como celdas vacías.
+  document.querySelectorAll<HTMLButtonElement>('button[data-csv]').forEach((boton) => {
+    boton.addEventListener('click', () => {
+      const tabla = boton.closest('.contenedor-tabla')!.querySelector('table')!;
+      const celda = (td: HTMLTableCellElement) => {
+        const crudo = td.dataset.v ?? '';
+        const texto = crudo !== '' && !Number.isNaN(Number(crudo)) ? crudo : (td.textContent ?? '').trim();
+        const limpio = texto === '–' ? '' : texto;
+        return /[",\n]/.test(limpio) ? `"${limpio.replace(/"/g, '""')}"` : limpio;
+      };
+      const encabezado = Array.from(tabla.tHead!.rows[0].cells).map((th) => celda(th));
+      const filas = Array.from(tabla.tBodies[0].rows)
+        .filter((f) => !f.hidden)
+        .map((f) => Array.from(f.cells).map(celda).join(','));
+      const blob = new Blob(['\uFEFF' + [encabezado.join(','), ...filas].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const enlace = document.createElement('a');
+      enlace.href = URL.createObjectURL(blob);
+      enlace.download = boton.dataset.csv!;
+      enlace.click();
+      URL.revokeObjectURL(enlace.href);
+    });
+  });
+
   // Ordena por la columna pulsada; un segundo clic invierte el sentido. Los vacíos van siempre al final.
   document.querySelectorAll<HTMLTableElement>('table[data-ordenable]').forEach((tabla) => {
     const cuerpo = tabla.tBodies[0];

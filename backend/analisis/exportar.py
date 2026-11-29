@@ -136,12 +136,13 @@ def ficha(simbolo: str, fila: pd.Series, datos: Datos, fechas: pd.Index, cfg: di
     }
 
 
-def mercado(datos: Datos, est: pd.DataFrame, fechas: pd.Index) -> dict:
-    ret = riesgo.retornos(datos.ajustado)
-    indice = (1 + riesgo.mercado_equiponderado(ret).fillna(0)).cumprod() * 100
+def mercado(datos: Datos, est: pd.DataFrame, fechas: pd.Index, cfg: dict) -> dict:
+    ref = riesgo.referencia(datos, cfg)
+    indice = ref.indice
     resumen = riesgo.resumen_sector(est)
     corr = riesgo.correlacion_sectores(datos, est)
     return {
+        "referencia": {"nombre": ref.nombre, "tasa_libre": valor(ref.tasa_libre), "fuente_tasa": ref.fuente_tasa},
         "indice": alinear(indice, fechas, 3),
         "caida": alinear(riesgo.curva_caida(indice), fechas),
         "sectores": [
@@ -163,7 +164,9 @@ def mercado(datos: Datos, est: pd.DataFrame, fechas: pd.Index) -> dict:
     }
 
 
-def construir(datos: Datos, df: pd.DataFrame, est: pd.DataFrame, cfg: dict, fecha: str, progreso=None) -> dict[str, object]:
+def construir(
+    datos: Datos, df: pd.DataFrame, est: pd.DataFrame, cfg: dict, fecha: str, progreso=None
+) -> dict[str, object]:
     """Devuelve ruta relativa -> contenido JSON de todos los archivos del contrato."""
     fechas = datos.cierre.index
     est_por_simbolo = est.set_index("Symbol")
@@ -181,7 +184,7 @@ def construir(datos: Datos, df: pd.DataFrame, est: pd.DataFrame, cfg: dict, fech
     sc, rk = cfg["screening"], cfg["riesgo"]
     salida["meta.json"] = {
         "version": VERSION_CONTRATO,
-        "generado": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generado": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "fecha_datos": fecha,
         "empresas": len(empresas),
         "con_puntaje": int(df["Puntaje"].notna().sum()),
@@ -192,7 +195,7 @@ def construir(datos: Datos, df: pd.DataFrame, est: pd.DataFrame, cfg: dict, fech
             "peso_valor": sc["peso_valor"],
             "grupos_calidad": [g["nombre"] for g in cfg["calidad"]],
             "grupos_valor": [g["nombre"] for g in cfg["valor"]],
-            "tasa_libre_riesgo": rk["tasa_libre_riesgo"],
+            "tasa_libre_riesgo": valor(riesgo.referencia(datos, cfg).tasa_libre),
             "dias_bolsa_anio": rk["dias_bolsa_anio"],
             "min_sesiones": rk["min_sesiones"],
             "umbral_alerta_diaria": rk["umbral_alerta_diaria"],
@@ -201,7 +204,7 @@ def construir(datos: Datos, df: pd.DataFrame, est: pd.DataFrame, cfg: dict, fech
             "cantidad_extremos": rk["cantidad_extremos"],
         },
     }
-    salida["mercado.json"] = mercado(datos, est, fechas)
+    salida["mercado.json"] = mercado(datos, est, fechas, cfg)
     return salida
 
 
@@ -213,5 +216,7 @@ def escribir(carpeta: Path, contenido: dict[str, object]) -> int:
         destino = carpeta / relativa
         destino.parent.mkdir(parents=True, exist_ok=True)
         # allow_nan=False: un NaN que se escape falla aquí y no produce un JSON inválido para el navegador.
-        destino.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+        destino.write_text(
+            json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8"
+        )
     return len(contenido)

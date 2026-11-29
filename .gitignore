@@ -12,3 +12,4 @@ __pycache__/
 /frontend/dist/
 /frontend/.astro/
 /frontend/src/data/
+/frontend/public/datos/

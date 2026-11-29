@@ -31,7 +31,7 @@ def _recortar(texto: str) -> str:
 
 def caja(lineas: list[str]) -> str:
     borde = "─" * ANCHO
-    cuerpo = "\n".join(f"│  {l}{' ' * max(ANCHO - len(l) - 2, 0)}│" for l in lineas)
+    cuerpo = "\n".join(f"│  {linea}{' ' * max(ANCHO - len(linea) - 2, 0)}│" for linea in lineas)
     return f"╭{borde}╮\n{cuerpo}\n╰{borde}╯"
 
 
@@ -90,7 +90,9 @@ class Consola:
         if pct != self._ultimo_pct:
             self._ultimo_pct = pct
             relleno = int(pct / 100 * 28)
-            sys.stdout.write(f"\r▸ {nombre:<{ANCHO_NOMBRE - 2}} {'█' * relleno}{'░' * (28 - relleno)} {hecho}/{total} {pct:>3}%")
+            sys.stdout.write(
+                f"\r▸ {nombre:<{ANCHO_NOMBRE - 2}} {'█' * relleno}{'░' * (28 - relleno)} {hecho}/{total} {pct:>3}%"
+            )
             sys.stdout.flush()
 
     @contextmanager

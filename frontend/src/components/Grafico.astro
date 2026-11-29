@@ -20,15 +20,21 @@ const json = JSON.stringify(spec).replace(/</g, '\\u003c');
   import Plotly from 'plotly.js-dist-min';
 
   type Objeto = Record<string, unknown>;
-  const base: Objeto = {
-    font: { family: 'Segoe UI, system-ui, sans-serif', size: 12, color: '#1f2933' },
+  const oscuro = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+  // Los colores dependen del tema del sistema; el fondo es transparente para tomar el de la tarjeta.
+  const base = (): Objeto => ({
+    font: { family: 'Segoe UI, system-ui, sans-serif', size: 12, color: oscuro() ? '#e6e9ee' : '#1f2933' },
     margin: { l: 60, r: 20, t: 30, b: 50 },
     legend: { orientation: 'h', y: -0.2 },
-    paper_bgcolor: '#ffffff',
-    plot_bgcolor: '#ffffff',
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
     hovermode: 'closest',
-  };
-  const ejes: Objeto = { gridcolor: '#eef0f3', zerolinecolor: '#dde3ea', automargin: true };
+  });
+  const ejes = (): Objeto => ({
+    gridcolor: oscuro() ? '#2d3643' : '#eef0f3',
+    zerolinecolor: oscuro() ? '#3a4656' : '#dde3ea',
+    automargin: true,
+  });
 
   // Mezcla recursiva: lo que define cada gráfico prevalece sobre la base.
   const esObjeto = (x: unknown): x is Objeto => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -40,9 +46,9 @@ const json = JSON.stringify(spec).replace(/</g, '\\u003c');
 
   function dibujar(el: HTMLElement) {
     const spec = JSON.parse(el.nextElementSibling!.textContent!) as { data: unknown[]; layout: Objeto };
-    let layout = mezclar(base, spec.layout);
-    for (const clave of Object.keys(layout).filter((k) => /^[xy]axis\d*$/.test(k))) layout[clave] = mezclar(ejes, layout[clave] as Objeto);
-    for (const clave of ['xaxis', 'yaxis']) if (!(clave in layout)) layout[clave] = { ...ejes };
+    const layout = mezclar(base(), spec.layout);
+    for (const clave of Object.keys(layout).filter((k) => /^[xy]axis\d*$/.test(k))) layout[clave] = mezclar(ejes(), layout[clave] as Objeto);
+    for (const clave of ['xaxis', 'yaxis']) if (!(clave in layout)) layout[clave] = ejes();
     Plotly.newPlot(el, spec.data, layout, { displaylogo: false, responsive: true });
   }
 
@@ -58,4 +64,11 @@ const json = JSON.stringify(spec).replace(/</g, '\\u003c');
     { rootMargin: '300px' },
   );
   document.querySelectorAll<HTMLElement>('.grafico').forEach((el) => observador.observe(el));
+
+  // Si el sistema cambia de tema, los gráficos ya dibujados se vuelven a pintar con los colores nuevos.
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    document.querySelectorAll<HTMLElement>('.grafico').forEach((el) => {
+      if (el.classList.contains('js-plotly-plot')) dibujar(el);
+    });
+  });
 </script>

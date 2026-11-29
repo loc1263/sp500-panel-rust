@@ -18,8 +18,14 @@ prefijo = "analisis"
 conservar = 30
 
 [riesgo]
-# Tasa libre de riesgo anual para el ratio de Sharpe (0.0 = sin descontar).
-tasa_libre_riesgo = 0.0
+# Referencia de mercado para la beta y la correlación (símbolo de output/referencias.csv). Si no está disponible
+# se usa el promedio simple de todas las acciones del universo.
+indice = "^GSPC"
+# Tasa libre de riesgo del Sharpe: "irx" = promedio del período del rendimiento de las letras del Tesoro a
+# 13 semanas (%, anual); "fija" = el valor de `tasa_libre_fija`. Si falta el dato, se usa la fija.
+tasa_libre_modo = "irx"
+tasa_libre_simbolo = "^IRX"
+tasa_libre_fija = 0.0
 dias_bolsa_anio = 252
 # Mínimo de sesiones para calcular estadísticas anuales de una acción.
 min_sesiones = 252

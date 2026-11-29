@@ -26,7 +26,11 @@ impl Opciones {
         }
         let inicio_nombre = base.rfind(['/', '\\']).map_or(0, |i| i + 1);
         match base[inicio_nombre..].rfind('.') {
-            Some(i) => format!("{}{SUFIJO_PARCIAL}{}", &base[..inicio_nombre + i], &base[inicio_nombre + i..]),
+            Some(i) => format!(
+                "{}{SUFIJO_PARCIAL}{}",
+                &base[..inicio_nombre + i],
+                &base[inicio_nombre + i..]
+            ),
             None => format!("{base}{SUFIJO_PARCIAL}"),
         }
     }
@@ -45,9 +49,7 @@ impl Opciones {
             match clave.as_str() {
                 "--anios" => o.anios = Some(valor.parse()?),
                 "--limite" => o.limite = Some(valor.parse()?),
-                "--simbolos" => {
-                    o.simbolos = Some(valor.split(',').map(|s| s.trim().to_uppercase()).collect())
-                }
+                "--simbolos" => o.simbolos = Some(valor.split(',').map(|s| s.trim().to_uppercase()).collect()),
                 _ => return Err(format!("argumento desconocido: {clave}").into()),
             }
         }
@@ -79,13 +81,19 @@ mod tests {
         assert!(!completo.parcial());
         assert_eq!(completo.ruta("datos/precios.csv"), "datos/precios.csv");
 
-        let parcial = Opciones { limite: Some(3), ..Opciones::default() };
+        let parcial = Opciones {
+            limite: Some(3),
+            ..Opciones::default()
+        };
         assert!(parcial.parcial());
         assert_eq!(parcial.ruta("precios.csv"), "precios_parcial.csv");
         assert_eq!(parcial.ruta("datos.v2/precios.csv"), "datos.v2/precios_parcial.csv");
         assert_eq!(parcial.ruta("datos.v2/precios"), "datos.v2/precios_parcial");
 
-        let con_simbolos = Opciones { simbolos: Some(vec!["AAPL".into()]), ..Opciones::default() };
+        let con_simbolos = Opciones {
+            simbolos: Some(vec!["AAPL".into()]),
+            ..Opciones::default()
+        };
         assert!(con_simbolos.parcial());
     }
 

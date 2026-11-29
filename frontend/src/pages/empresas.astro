@@ -7,11 +7,16 @@ import Seccion from '../components/Seccion.astro';
 import Tabla from '../components/Tabla.astro';
 import { empresas, meta } from '../lib/datos';
 import { columnasEmpresas } from '../lib/columnas';
+import { url } from '../lib/url';
 
 const ordenadas = [...empresas].sort((a, b) => a.simbolo.localeCompare(b.simbolo));
 ---
 
 <Base titulo="Empresas" subtitulo={`${empresas.length} empresas del S&P 500 · pulsa un símbolo para abrir su ficha`}>
+  <Seccion titulo="Datos completos" nota="Todas las empresas con sus métricas de valoración, calidad, riesgo y retorno, tal como las calcula el backend.">
+    <a class="boton" href={url('/datos/empresas.json')} download>Descargar empresas.json</a>
+  </Seccion>
+
   <Seccion titulo="Buscar">
     <div class="filtros">
       <input id="buscar" type="search" placeholder="Símbolo o nombre…" autocomplete="off" />
@@ -21,7 +26,7 @@ const ordenadas = [...empresas].sort((a, b) => a.simbolo.localeCompare(b.simbolo
       </select>
       <span id="cuenta" class="nota-seccion"></span>
     </div>
-    <Tabla id="tabla-empresas" columnas={columnasEmpresas} filas={ordenadas} ordenable />
+    <Tabla id="tabla-empresas" columnas={columnasEmpresas} filas={ordenadas} ordenable descargable="empresas.csv" />
   </Seccion>
 </Base>
 

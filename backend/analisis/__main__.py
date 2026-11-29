@@ -52,7 +52,9 @@ def ejecutar(con: cs.Consola, cfg_pipeline: dict, cfg: dict) -> None:
         p.detalle(f"{cs.miles(con_metricas)} acciones con métricas anuales de {cs.miles(len(est))}")
         cortas = est[est["Sharpe"].isna()]["Symbol"].tolist()
         if cortas:
-            p.aviso(f"{len(cortas)} acciones con menos de {cfg['riesgo']['min_sesiones']} sesiones: {', '.join(cortas)}")
+            p.aviso(
+                f"{len(cortas)} acciones con menos de {cfg['riesgo']['min_sesiones']} sesiones: {', '.join(cortas)}"
+            )
         mov = est[est["Mov_Extremos"] > 0]
         for _, fila in mov.iterrows():
             registro.aviso("riesgo: %s: %d días con movimiento diario extremo", fila["Symbol"], fila["Mov_Extremos"])
@@ -68,14 +70,20 @@ def ejecutar(con: cs.Consola, cfg_pipeline: dict, cfg: dict) -> None:
         with con.paso("Escribiendo CSV") as p:
             carpeta = dt_.RAIZ / cfg["general"]["carpeta_salida"]
             carpeta.mkdir(parents=True, exist_ok=True)
-            df.drop(columns=[c for c in df.columns if c.startswith("pct_")]).to_csv(carpeta / "screening.csv", index=False)
+            df.drop(columns=[c for c in df.columns if c.startswith("pct_")]).to_csv(
+                carpeta / "screening.csv", index=False
+            )
             est.to_csv(carpeta / "riesgo.csv", index=False)
             p.detalle(f"screening.csv y riesgo.csv → {carpeta.relative_to(dt_.RAIZ).as_posix()}")
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m analisis", description="Análisis de los datos del pipeline del S&P 500.")
-    ap.add_argument("comando", nargs="?", default="exportar", choices=["exportar"], help="exportar: JSON para el frontend")
+    ap = argparse.ArgumentParser(
+        prog="python -m analisis", description="Análisis de los datos del pipeline del S&P 500."
+    )
+    ap.add_argument(
+        "comando", nargs="?", default="exportar", choices=["exportar"], help="exportar: JSON para el frontend"
+    )
     ap.parse_args(argv)
     # La consola de Windows usa cp1252 por defecto y no puede mostrar ✔/✖.
     sys.stdout.reconfigure(encoding="utf-8")
@@ -98,7 +106,9 @@ def main(argv=None) -> int:
         ejecutar(con, cfg_pipeline, cfg)
     except Exception as e:
         error = f"{type(e).__name__}: {e}"
-    ruta = ruta_log.relative_to(dt_.RAIZ.parent).as_posix() if ruta_log.is_relative_to(dt_.RAIZ.parent) else str(ruta_log)
+    ruta = (
+        ruta_log.relative_to(dt_.RAIZ.parent).as_posix() if ruta_log.is_relative_to(dt_.RAIZ.parent) else str(ruta_log)
+    )
     con.reporte(error, ruta)
     registro.info("terminado %s", "con error" if error else "sin errores")
     return 1 if error else 0

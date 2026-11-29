@@ -67,6 +67,38 @@ class RiesgoTest(unittest.TestCase):
         self.assertTrue(np.isnan(riesgo.retorno_ventana(serie([10, 11]), 5)))
 
 
+class ReferenciaTest(unittest.TestCase):
+    CFG = {
+        "riesgo": {
+            "indice": "^GSPC",
+            "tasa_libre_modo": "irx",
+            "tasa_libre_simbolo": "^IRX",
+            "tasa_libre_fija": 0.0,
+            "min_sesiones": 10,
+        }
+    }
+
+    def datos(self, referencias):
+        fechas = pd.bdate_range("2024-01-01", periods=30)
+        precios = pd.DataFrame({"A": np.linspace(100, 130, 30), "B": np.linspace(50, 40, 30)}, index=fechas)
+        return datos.Datos(None, None, None, precios, precios, referencias)
+
+    def test_con_referencias_usa_el_indice_y_el_promedio_de_la_tasa(self):
+        fechas = pd.bdate_range("2024-01-01", periods=30)
+        ref = pd.DataFrame({"^GSPC": np.linspace(4000, 4400, 30), "^IRX": np.full(30, 4.0)}, index=fechas)
+        r = riesgo.referencia(self.datos(ref), self.CFG)
+        self.assertIn("S&P 500", r.nombre)
+        self.assertAlmostEqual(r.tasa_libre, 0.04)
+        self.assertAlmostEqual(r.indice.iloc[0], 100.0)
+        self.assertAlmostEqual(r.mercado.iloc[1], 4400 / 4000 / 1 * 0 + (np.linspace(4000, 4400, 30)[1] / 4000 - 1))
+
+    def test_sin_referencias_usa_el_promedio_del_universo_y_la_tasa_fija(self):
+        r = riesgo.referencia(self.datos(pd.DataFrame()), self.CFG)
+        self.assertIn("promedio simple", r.nombre)
+        self.assertEqual(r.tasa_libre, 0.0)
+        self.assertIn("fija", r.fuente_tasa)
+
+
 class DerivadasTest(unittest.TestCase):
     def test_crecimiento_de_12_meses_exige_el_mismo_periodo_un_anio_antes(self):
         fechas = pd.to_datetime(["2023-03-31", "2023-06-30", "2023-09-30", "2023-12-31", "2024-03-31"])

@@ -20,6 +20,10 @@ timeout_s = 30
 decimales = 4
 salida = "output/sp500_precios_5y.csv"
 salida_splits = "output/sp500_splits.csv"
+# Referencias que no son empresas del índice: el S&P 500 (para beta y correlación) y el rendimiento de las
+# letras del Tesoro a 13 semanas, en % anual (tasa libre de riesgo del Sharpe).
+referencias = ["^GSPC", "^IRX"]
+salida_referencias = "output/referencias.csv"
 
 [sec]
 # La SEC exige identificarse con nombre y correo. Definir el real en config.local.toml (no se versiona)
@@ -281,6 +285,36 @@ tipo = "flujo"
 taxonomia = "us-gaap"
 unidad = "USD"
 conceptos = ["NoninterestIncome"]
+
+# Deuda total = largo plazo (+ porción corriente) + arrendamientos financieros. Los arrendamientos operativos no
+# se incluyen: su costo ya está descontado en el EBITDA.
+[[fundamentales.metricas]]
+nombre = "LongTermDebtNoncurrent"
+tipo = "saldo"
+taxonomia = "us-gaap"
+unidad = "USD"
+conceptos = ["LongTermDebtNoncurrent"]
+
+[[fundamentales.metricas]]
+nombre = "LongTermDebtTotal"
+tipo = "saldo"
+taxonomia = "us-gaap"
+unidad = "USD"
+conceptos = ["LongTermDebt"]
+
+[[fundamentales.metricas]]
+nombre = "DebtCurrent"
+tipo = "saldo"
+taxonomia = "us-gaap"
+unidad = "USD"
+conceptos = ["DebtCurrent", "LongTermDebtCurrent", "ShortTermBorrowings"]
+
+[[fundamentales.metricas]]
+nombre = "FinanceLeaseLiability"
+tipo = "saldo"
+taxonomia = "us-gaap"
+unidad = "USD"
+conceptos = ["FinanceLeaseLiability", "FinanceLeaseLiabilityNoncurrent"]
 
 [indicadores]
 # Indicadores calculados a partir de precios, splits, companyfacts y fundamentales.

@@ -49,6 +49,8 @@ pub struct Precios {
     pub decimales: usize,
     pub salida: String,
     pub salida_splits: String,
+    pub referencias: Vec<String>,
+    pub salida_referencias: String,
 }
 
 #[derive(Deserialize)]
@@ -171,10 +173,10 @@ pub fn cargar_config() -> Resultado<(Config, Vec<String>)> {
         combinar(&mut valor, leer_toml(&local)?);
     }
     // En entornos automáticos (CI) el contacto llega por variable de entorno.
-    if let Some(agente) = std::env::var(VARIABLE_USER_AGENT).ok().filter(|v| !v.trim().is_empty()) {
-        if let Some(sec) = valor.get_mut("sec").and_then(|s| s.as_table_mut()) {
-            sec.insert("user_agent".to_string(), toml::Value::String(agente.trim().to_string()));
-        }
+    if let Some(agente) = std::env::var(VARIABLE_USER_AGENT).ok().filter(|v| !v.trim().is_empty())
+        && let Some(sec) = valor.get_mut("sec").and_then(|s| s.as_table_mut())
+    {
+        sec.insert("user_agent".to_string(), toml::Value::String(agente.trim().to_string()));
     }
     let config = valor
         .try_into()
@@ -210,15 +212,21 @@ mod tests {
 
     #[test]
     fn la_configuracion_local_se_superpone_clave_por_clave() {
-        let mut base: toml::Value = toml::from_str("[sec]
+        let mut base: toml::Value = toml::from_str(
+            "[sec]
 user_agent = \"a\"
 hilos = 8
 [log]
-carpeta = \"log\"").unwrap();
-        let local: toml::Value = toml::from_str("[sec]
+carpeta = \"log\"",
+        )
+        .unwrap();
+        let local: toml::Value = toml::from_str(
+            "[sec]
 user_agent = \"b\"
 [nueva]
-x = 1").unwrap();
+x = 1",
+        )
+        .unwrap();
         combinar(&mut base, local);
         assert_eq!(base["sec"]["user_agent"].as_str(), Some("b"));
         assert_eq!(base["sec"]["hilos"].as_integer(), Some(8));
@@ -231,7 +239,11 @@ x = 1").unwrap();
         let cfg: Config = toml::from_str(include_str!("../config.toml")).expect("config.toml inválido");
         let periodos: Vec<&str> = cfg.fundamentales.periodos.iter().map(|p| p.nombre.as_str()).collect();
         for pos in &cfg.indicadores.posiciones {
-            assert!(periodos.contains(&pos.periodo.as_str()), "posición sin período: {}", pos.periodo);
+            assert!(
+                periodos.contains(&pos.periodo.as_str()),
+                "posición sin período: {}",
+                pos.periodo
+            );
         }
         assert_eq!(cfg.indicadores.posiciones.last().map(|p| p.dias_antes), Some(0));
     }

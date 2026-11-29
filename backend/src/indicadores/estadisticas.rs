@@ -4,8 +4,8 @@
 
 use chrono::Months;
 
-use super::lectura::Precios;
 use super::Fmt;
+use super::lectura::Precios;
 use crate::config::Config;
 
 pub fn estadisticas(cfg: &Config, s: &Precios) -> Vec<(String, Option<f64>, Fmt)> {
@@ -22,7 +22,11 @@ pub fn estadisticas(cfg: &Config, s: &Precios) -> Vec<(String, Option<f64>, Fmt)
         } else {
             ((s.fechas[0] - objetivo).num_days() <= ind.tolerancia_dias).then_some(0)
         };
-        campos.push((format!("Return_{h}M"), i.map(|i| s.adj[n - 1] / s.adj[i] - 1.0), Fmt::Ratio));
+        campos.push((
+            format!("Return_{h}M"),
+            i.map(|i| s.adj[n - 1] / s.adj[i] - 1.0),
+            Fmt::Ratio,
+        ));
     }
     let ventana = ind.dias_bolsa_anio;
     let volatilidad = (n > ventana).then(|| {

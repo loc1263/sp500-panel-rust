@@ -1,0 +1,31 @@
+# Actualizaciones semanales de dependencias y de las acciones de GitHub.
+# Autor: Luis Oyanader C + Claude
+# Fecha: 2026-11-29
+
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ['*']
+
+  - package-ecosystem: pip
+    directory: /backend/analisis
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

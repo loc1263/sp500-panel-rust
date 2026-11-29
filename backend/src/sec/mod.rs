@@ -5,21 +5,21 @@
 use std::collections::HashMap;
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Instant;
 
 use chrono::{Months, Utc};
 use serde::Deserialize;
 
+use crate::comun::consola::{Consola, miles};
 use crate::comun::http::Http;
 use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
-use crate::comun::salida::Atomico;
-use crate::comun::consola::{miles, Consola};
 use crate::comun::registro;
+use crate::comun::salida::Atomico;
 use crate::config::Config;
-use crate::{simbolos, Resultado};
+use crate::{Resultado, simbolos};
 
 mod companyfacts;
 mod fundamentales;
@@ -44,7 +44,12 @@ fn procesar(sec: &Http, cfg: &Config, simbolo: &str, cik: u64, corte: &str) -> R
     let datos: CompanyFacts = sec.json(&url)?;
     let (largo, n_largo) = companyfacts::filas(simbolo, cik, &datos, &cfg.sec.formularios, corte);
     let (fund, n_fund) = fundamentales::tabla(simbolo, cik, &datos, cfg, corte);
-    Ok(Salida { largo, n_largo, fund, n_fund })
+    Ok(Salida {
+        largo,
+        n_largo,
+        fund,
+        n_fund,
+    })
 }
 
 pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Resultado<Informe> {
@@ -63,8 +68,10 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
     let simbolos = simbolos::lista(cfg, opciones)?;
 
     let tickers: HashMap<String, EntradaTicker> = sec.json(&cfg.sec.url_tickers)?;
-    let ciks: HashMap<String, u64> =
-        tickers.into_values().map(|e| (e.ticker.to_uppercase(), e.cik_str)).collect();
+    let ciks: HashMap<String, u64> = tickers
+        .into_values()
+        .map(|e| (e.ticker.to_uppercase(), e.cik_str))
+        .collect();
 
     let corte = Utc::now()
         .date_naive()
@@ -105,12 +112,14 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
             let (sec, cfg, trabajo, siguiente, tx) =
                 (sec.clone(), cfg.clone(), trabajo.clone(), siguiente.clone(), tx.clone());
             let corte = corte.clone();
-            thread::spawn(move || loop {
-                let i = siguiente.fetch_add(1, Ordering::SeqCst);
-                let Some((simbolo, cik)) = trabajo.get(i) else { break };
-                let r = procesar(&sec, &cfg, simbolo, *cik, &corte);
-                if tx.send((i, simbolo.clone(), r)).is_err() {
-                    break;
+            thread::spawn(move || {
+                loop {
+                    let i = siguiente.fetch_add(1, Ordering::SeqCst);
+                    let Some((simbolo, cik)) = trabajo.get(i) else { break };
+                    let r = procesar(&sec, &cfg, simbolo, *cik, &corte);
+                    if tx.send((i, simbolo.clone(), r)).is_err() {
+                        break;
+                    }
                 }
             })
         })

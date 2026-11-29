@@ -38,7 +38,7 @@ const porcentaje = (x: number) => `${Math.round(x * 100)}%`;
   </Seccion>
 
   <Seccion titulo={`Top ${p.top_general} global`}>
-    <Tabla columnas={columnasScreening} filas={conPuntaje.slice(0, p.top_general)} ordenable />
+    <Tabla columnas={columnasScreening} filas={conPuntaje.slice(0, p.top_general)} ordenable descargable="screening-top.csv" />
   </Seccion>
 
   {meta.sectores.map((sector) => {

@@ -30,14 +30,23 @@ pub struct Progreso {
 }
 
 fn plantilla(texto: &str) -> ProgressStyle {
-    ProgressStyle::with_template(texto).expect("plantilla de progreso válida").progress_chars("█░")
+    ProgressStyle::with_template(texto)
+        .expect("plantilla de progreso válida")
+        .progress_chars("█░")
 }
 
 impl Consola {
     pub fn nueva() -> Consola {
         let interactiva = std::io::stderr().is_terminal();
-        let destino = if interactiva { ProgressDrawTarget::stderr_with_hz(10) } else { ProgressDrawTarget::hidden() };
-        Consola { mp: MultiProgress::with_draw_target(destino), interactiva }
+        let destino = if interactiva {
+            ProgressDrawTarget::stderr_with_hz(10)
+        } else {
+            ProgressDrawTarget::hidden()
+        };
+        Consola {
+            mp: MultiProgress::with_draw_target(destino),
+            interactiva,
+        }
     }
 
     pub fn etapa(&self, nombre: &str) -> Progreso {
@@ -49,7 +58,12 @@ impl Consola {
         if !self.interactiva {
             println!("▸ {nombre}: iniciando");
         }
-        Progreso { barra, nombre: nombre.to_string(), interactiva: self.interactiva, terminada: AtomicBool::new(false) }
+        Progreso {
+            barra,
+            nombre: nombre.to_string(),
+            interactiva: self.interactiva,
+            terminada: AtomicBool::new(false),
+        }
     }
 }
 
@@ -86,7 +100,11 @@ impl Progreso {
 
     pub fn terminar(&self, correcta: bool) {
         self.terminada.store(true, Ordering::SeqCst);
-        let marca = if correcta { style("✔").green() } else { style("✖").red() };
+        let marca = if correcta {
+            style("✔").green()
+        } else {
+            style("✖").red()
+        };
         self.barra.set_style(plantilla(
             "{msg} {prefix:.bold} {bar:28.cyan/blue} {pos:>4}/{len:<4} {percent:>3}%  {elapsed:>5}",
         ));
@@ -110,7 +128,7 @@ pub fn miles(n: usize) -> String {
     let digitos = n.to_string();
     let mut s = String::new();
     for (i, c) in digitos.chars().enumerate() {
-        if i > 0 && (digitos.len() - i) % 3 == 0 {
+        if i > 0 && (digitos.len() - i).is_multiple_of(3) {
             s.push('.');
         }
         s.push(c);
@@ -169,7 +187,11 @@ pub fn reporte(informes: &[Informe], total: Duration, error: Option<&str>, log: 
     println!("\n{}", style("RESULTADOS").bold());
     println!("{linea}");
     for i in informes {
-        let marca = if i.fallidos.is_empty() { style("✔").green() } else { style("⚠").yellow() };
+        let marca = if i.fallidos.is_empty() {
+            style("✔").green()
+        } else {
+            style("⚠").yellow()
+        };
         println!(
             " {marca} {:<12} {:>6} procesados · {} fallidos · {}",
             i.etapa,

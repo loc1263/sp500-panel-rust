@@ -14,7 +14,7 @@ use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
 use crate::comun::{registro, tiempo};
 use crate::config::{Config, EtapaConfig};
-use crate::{indicadores, precios, sec, Resultado};
+use crate::{Resultado, indicadores, precios, sec};
 
 fn ejecutar_etapa(nombre: &str, cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Resultado<Informe> {
     match nombre {
@@ -43,8 +43,17 @@ pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> R
     let elegidas: HashSet<String> = pendientes.iter().map(|e| e.nombre.clone()).collect();
 
     let nombres: Vec<String> = pendientes.iter().map(|e| e.nombre.clone()).collect();
-    let modo = if opciones.parcial() { "parcial (archivos con sufijo _parcial)" } else { "completo" };
-    consola::banner(&Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), modo, &nombres, pipeline.paralelo);
+    let modo = if opciones.parcial() {
+        "parcial (archivos con sufijo _parcial)"
+    } else {
+        "completo"
+    };
+    consola::banner(
+        &Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+        modo,
+        &nombres,
+        pipeline.paralelo,
+    );
     registro::info(
         "pipeline",
         format!(
@@ -79,12 +88,19 @@ pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> R
         let resultados: Vec<(String, Resultado<Informe>)> = thread::scope(|s| {
             let hilos: Vec<_> = listas
                 .iter()
-                .map(|e| (e.nombre.as_str(), s.spawn(move || ejecutar_etapa(&e.nombre, cfg, opciones, consola))))
+                .map(|e| {
+                    (
+                        e.nombre.as_str(),
+                        s.spawn(move || ejecutar_etapa(&e.nombre, cfg, opciones, consola)),
+                    )
+                })
                 .collect();
             hilos
                 .into_iter()
                 .map(|(n, h)| {
-                    let r = h.join().unwrap_or_else(|_| Err(format!("la etapa {n} terminó con un pánico").into()));
+                    let r = h
+                        .join()
+                        .unwrap_or_else(|_| Err(format!("la etapa {n} terminó con un pánico").into()));
                     (n.to_string(), r)
                 })
                 .collect()
@@ -133,7 +149,10 @@ pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> R
             Err(e.into())
         }
         None => {
-            registro::info("pipeline", format!("terminado sin errores en {}", tiempo::formato(total)));
+            registro::info(
+                "pipeline",
+                format!("terminado sin errores en {}", tiempo::formato(total)),
+            );
             Ok(informes)
         }
     }

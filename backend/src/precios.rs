@@ -6,21 +6,21 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Instant;
 
-use chrono::DateTime;
-use reqwest::blocking::Client;
-use serde::Deserialize;
+use crate::comun::consola::{Consola, miles};
 use crate::comun::http::Http;
 use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
-use crate::comun::salida::Atomico;
-use crate::comun::consola::{miles, Consola};
 use crate::comun::registro;
+use crate::comun::salida::Atomico;
 use crate::config::Config;
-use crate::{simbolos, Resultado};
+use crate::{Resultado, simbolos};
+use chrono::DateTime;
+use reqwest::blocking::Client;
+use serde::Deserialize;
 
 #[derive(Deserialize)]
 struct Respuesta {
@@ -100,7 +100,9 @@ fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<Descarg
     splits.sort_by_key(|s| s.date);
     let mut texto_splits = String::new();
     for s in &splits {
-        let Some(fecha) = DateTime::from_timestamp(s.date, 0) else { continue };
+        let Some(fecha) = DateTime::from_timestamp(s.date, 0) else {
+            continue;
+        };
         let _ = writeln!(
             texto_splits,
             "{simbolo},{},{},{}",
@@ -128,8 +130,12 @@ fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<Descarg
     };
     for (i, t) in tiempos.iter().enumerate() {
         // Se omiten días sin cierre (datos incompletos).
-        let Some(close) = q.close.get(i).copied().flatten() else { continue };
-        let Some(fecha) = DateTime::from_timestamp(*t, 0) else { continue };
+        let Some(close) = q.close.get(i).copied().flatten() else {
+            continue;
+        };
+        let Some(fecha) = DateTime::from_timestamp(*t, 0) else {
+            continue;
+        };
         let _ = write!(salida, "{simbolo},{},", fecha.format(&cfg.general.formato_fecha));
         precio(&mut salida, q.open.get(i).copied().flatten());
         precio(&mut salida, q.high.get(i).copied().flatten());
@@ -141,7 +147,11 @@ fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<Descarg
         }
         salida.push('\n');
     }
-    Ok(Descarga { precios: salida, splits: texto_splits, n_splits: splits.len() })
+    Ok(Descarga {
+        precios: salida,
+        splits: texto_splits,
+        n_splits: splits.len(),
+    })
 }
 
 pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Resultado<Informe> {
@@ -162,7 +172,10 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
     let total = simbolos.len();
     registro::info(
         "precios",
-        format!("iniciando: {total} símbolos, {} hilos, rango {}, intervalo {}", p.hilos, p.rango, p.intervalo),
+        format!(
+            "iniciando: {total} símbolos, {} hilos, rango {}, intervalo {}",
+            p.hilos, p.rango, p.intervalo
+        ),
     );
     progreso.iniciar(total);
 
@@ -171,14 +184,21 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
 
     let hilos: Vec<_> = (0..cfg.precios.hilos)
         .map(|_| {
-            let (http, cfg, simbolos, siguiente, tx) =
-                (http.clone(), cfg.clone(), simbolos.clone(), siguiente.clone(), tx.clone());
-            thread::spawn(move || loop {
-                let i = siguiente.fetch_add(1, Ordering::SeqCst);
-                let Some(s) = simbolos.get(i) else { break };
-                let r = http.reintentar(s, |c| descargar(c, &cfg, s));
-                if tx.send((s.clone(), r)).is_err() {
-                    break;
+            let (http, cfg, simbolos, siguiente, tx) = (
+                http.clone(),
+                cfg.clone(),
+                simbolos.clone(),
+                siguiente.clone(),
+                tx.clone(),
+            );
+            thread::spawn(move || {
+                loop {
+                    let i = siguiente.fetch_add(1, Ordering::SeqCst);
+                    let Some(s) = simbolos.get(i) else { break };
+                    let r = http.reintentar(s, |c| descargar(c, &cfg, s));
+                    if tx.send((s.clone(), r)).is_err() {
+                        break;
+                    }
                 }
             })
         })
@@ -207,6 +227,30 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
         let _ = h.join();
     }
 
+    // Referencias de mercado: si alguna falla, el análisis usa su alternativa y queda un aviso.
+    let mut referencias = String::new();
+    let mut avisos: Vec<String> = Vec::new();
+    for r in &p.referencias {
+        match http.reintentar(r, |c| descargar(c, cfg, r)) {
+            Ok(d) => {
+                registro::info(
+                    "precios",
+                    format!(
+                        "referencia {r}: {} filas",
+                        d.precios.bytes().filter(|&b| b == b'\n').count()
+                    ),
+                );
+                referencias.push_str(&d.precios);
+            }
+            Err(e) => {
+                let mensaje = format!("referencia {r}: {e}");
+                registro::error("precios", &mensaje);
+                progreso.error(&mensaje);
+                avisos.push(mensaje);
+            }
+        }
+    }
+
     resultados.sort_by(|a, b| a.0.cmp(&b.0));
     let salida = opciones.ruta(&cfg.precios.salida);
     let salida_splits = opciones.ruta(&cfg.precios.salida_splits);
@@ -225,13 +269,22 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
     escritor.cerrar()?;
     escritor_s.cerrar()?;
 
+    let salida_referencias = opciones.ruta(&cfg.precios.salida_referencias);
+    let mut escritor_r = Atomico::crear(&salida_referencias)?;
+    escritor_r.write_all(b"Symbol,Date,Open,High,Low,Close,AdjClose,Volume\n")?;
+    escritor_r.write_all(referencias.as_bytes())?;
+    escritor_r.cerrar()?;
+
     let salida_empresas = opciones.ruta(&cfg.general.salida_empresas);
     simbolos::guardar(&empresas, &salida_empresas)?;
 
     progreso.terminar(fallidos.is_empty());
     registro::info(
         "precios",
-        format!("terminado: {n} filas en {salida}, {n_splits} splits en {salida_splits}, {} fallidos", fallidos.len()),
+        format!(
+            "terminado: {n} filas en {salida}, {n_splits} splits en {salida_splits}, {} fallidos",
+            fallidos.len()
+        ),
     );
     fallidos.sort();
 
@@ -241,14 +294,15 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
         .filter_map(|(s, d)| Some((s.as_str(), d.precios.lines().last()?.split(',').nth(1)?)))
         .collect();
     let mas_reciente = ultimas.iter().map(|(_, f)| *f).max().unwrap_or("");
-    let avisos: Vec<String> = ultimas
+    let desactualizados: Vec<String> = ultimas
         .iter()
         .filter(|(_, f)| *f < mas_reciente)
         .map(|(s, f)| format!("{s}: último precio {f}, el resto llega al {mas_reciente}"))
         .collect();
-    for a in &avisos {
+    for a in &desactualizados {
         registro::aviso("precios", a);
     }
+    avisos.extend(desactualizados);
     Ok(Informe {
         etapa: "precios",
         procesados: resultados.len(),
@@ -257,6 +311,10 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
             format!("{} filas → {salida}", miles(n)),
             format!("{} splits → {salida_splits}", miles(n_splits)),
             format!("{} empresas con sector → {salida_empresas}", miles(empresas.len())),
+            format!(
+                "{} referencias de mercado → {salida_referencias}",
+                p.referencias.len() - avisos.iter().filter(|a| a.starts_with("referencia ")).count()
+            ),
         ],
         avisos,
         duracion: inicio.elapsed(),

@@ -114,7 +114,7 @@ export function mercadoIndice(m: Mercado, fechas: string[]): Spec {
   });
   return {
     data: [
-      { type: 'scatter', mode: 'lines', name: 'Referencia equiponderada (base 100)', x, y: indice, xaxis: 'x', yaxis: 'y', line: { color: AZUL } },
+      { type: 'scatter', mode: 'lines', name: `${m.referencia.nombre} (base 100)`, x, y: indice, xaxis: 'x', yaxis: 'y', line: { color: AZUL } },
       { type: 'scatter', mode: 'lines', name: 'Caída desde el máximo', x, y: caidaDesdeMaximo(indice), xaxis: 'x2', yaxis: 'y2', fill: 'tozeroy', line: { color: ROJO, width: 1 } },
     ],
     layout: apilado('Índice'),
@@ -171,7 +171,7 @@ export function perfilSector(f: Ficha): Spec {
     layout: {
       xaxis: { title: { text: 'Percentil dentro del sector (100 = mejor)' }, range: [0, 110] },
       yaxis: { autorange: 'reversed' },
-      margin: { l: 210, r: 30, t: 20, b: 50 },
+      margin: { l: 10, r: 30, t: 20, b: 50 }, // el margen izquierdo se ajusta solo a la longitud de las etiquetas
       shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: 50, x1: 50, y0: 0, y1: 1, line: { dash: 'dot', color: '#888888' } }],
     },
   };

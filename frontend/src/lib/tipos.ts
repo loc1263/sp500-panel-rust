@@ -128,6 +128,7 @@ export interface ResumenSector {
 }
 
 export interface Mercado {
+  referencia: { nombre: string; tasa_libre: N; fuente_tasa: string };
   indice: N[];
   caida: N[];
   sectores: ResumenSector[];

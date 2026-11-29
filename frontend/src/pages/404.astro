@@ -1,0 +1,18 @@
+---
+// Página que se muestra cuando la dirección no existe.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+---
+
+<Base titulo="Página no encontrada">
+  <section class="vacio">
+    <div class="codigo">404</div>
+    <p>No encontramos esa página. Puede que la empresa ya no esté en el índice o que la dirección tenga un error.</p>
+    <p>
+      <a class="boton" href={url('/')}>Volver al inicio</a>
+      <a class="boton" href={url('/empresas/')}>Buscar una empresa</a>
+    </p>
+  </section>
+</Base>

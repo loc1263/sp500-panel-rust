@@ -31,8 +31,8 @@ fn ultimos<'a>(hechos: &'a [Hecho], formularios: &[String], corte: &str) -> Vec<
 }
 
 fn periodo(f: &Fundamentales, inicio: &str, fin: &str, formato: &str) -> Option<usize> {
-    let dias = (NaiveDate::parse_from_str(fin, formato).ok()? - NaiveDate::parse_from_str(inicio, formato).ok()?)
-        .num_days();
+    let dias =
+        (NaiveDate::parse_from_str(fin, formato).ok()? - NaiveDate::parse_from_str(inicio, formato).ok()?).num_days();
     f.periodos.iter().position(|p| dias >= p.min_dias && dias <= p.max_dias)
 }
 
@@ -55,12 +55,16 @@ pub fn tabla(simbolo: &str, cik: u64, datos: &CompanyFacts, cfg: &Config, corte:
             for h in ultimos(hechos, &cfg.sec.formularios, corte) {
                 let celdas = match (metrica.tipo, &h.start) {
                     (Tipo::Flujo, Some(inicio)) => {
-                        let Some(p) = periodo(f, inicio, &h.end, &cfg.general.formato_fecha) else { continue };
-                        flujos.entry((h.end.clone(), p)).or_insert_with(|| vec![None; f.metricas.len()])
+                        let Some(p) = periodo(f, inicio, &h.end, &cfg.general.formato_fecha) else {
+                            continue;
+                        };
+                        flujos
+                            .entry((h.end.clone(), p))
+                            .or_insert_with(|| vec![None; f.metricas.len()])
                     }
-                    (Tipo::Saldo, None) => {
-                        saldos.entry(h.end.clone()).or_insert_with(|| vec![None; f.metricas.len()])
-                    }
+                    (Tipo::Saldo, None) => saldos
+                        .entry(h.end.clone())
+                        .or_insert_with(|| vec![None; f.metricas.len()]),
                     _ => continue,
                 };
                 if celdas[m].is_none() {
@@ -116,7 +120,14 @@ mod tests {
             hecho(Some("2023-01-01"), "2023-12-31", 100.into(), "10-K", "2024-02-01", "A1"),
             hecho(Some("2023-01-01"), "2023-12-31", 110.into(), "10-K", "2025-02-01", "A2"),
             hecho(Some("2023-01-01"), "2023-12-31", 999.into(), "8-K", "2026-01-01", "A3"),
-            hecho(Some("2023-01-01"), "2023-12-31", "texto".into(), "10-K", "2026-01-01", "A4"),
+            hecho(
+                Some("2023-01-01"),
+                "2023-12-31",
+                "texto".into(),
+                "10-K",
+                "2026-01-01",
+                "A4",
+            ),
             hecho(Some("2020-01-01"), "2020-12-31", 1.into(), "10-K", "2021-02-01", "A5"),
         ];
         let r = ultimos(&hechos, &formularios, "2022-01-01");

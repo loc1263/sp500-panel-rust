@@ -69,7 +69,10 @@ impl Http {
             match f(&self.cliente) {
                 Ok(v) => return Ok(v),
                 Err(e) => {
-                    registro::aviso(&self.nombre, format!("{contexto}: intento {intento}/{} falló: {e}", self.reintentos));
+                    registro::aviso(
+                        &self.nombre,
+                        format!("{contexto}: intento {intento}/{} falló: {e}", self.reintentos),
+                    );
                     ultimo = Some(e);
                     thread::sleep(self.espera_reintento * intento);
                 }

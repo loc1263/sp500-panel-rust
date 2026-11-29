@@ -52,7 +52,10 @@ pub fn iniciar(carpeta: &str, prefijo: &str, parcial: bool, conservar: usize) ->
     let ruta = PathBuf::from(carpeta).join(nombre_archivo(prefijo, &marca, parcial));
     let archivo = File::create(&ruta).map_err(|e| format!("no se pudo crear {}: {e}", ruta.display()))?;
     REGISTRO
-        .set(Registro { archivo: Mutex::new(archivo), ruta: ruta.clone() })
+        .set(Registro {
+            archivo: Mutex::new(archivo),
+            ruta: ruta.clone(),
+        })
         .map_err(|_| "el registro ya estaba iniciado")?;
 
     for borrado in depurar(carpeta, prefijo, conservar) {
@@ -82,8 +85,12 @@ fn a_borrar(mut nombres: Vec<String>, prefijo: &str, conservar: usize) -> Vec<St
 
 // Borra los logs más antiguos de la carpeta; devuelve los nombres borrados. Los fallos se ignoran: no deben detener la corrida.
 fn depurar(carpeta: &str, prefijo: &str, conservar: usize) -> Vec<String> {
-    let Ok(entradas) = fs::read_dir(carpeta) else { return Vec::new() };
-    let nombres: Vec<String> = entradas.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
+    let Ok(entradas) = fs::read_dir(carpeta) else {
+        return Vec::new();
+    };
+    let nombres: Vec<String> = entradas
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .collect();
     a_borrar(nombres, prefijo, conservar)
         .into_iter()
         .filter(|n| fs::remove_file(PathBuf::from(carpeta).join(n)).is_ok())
@@ -122,8 +129,14 @@ mod tests {
 
     #[test]
     fn nombre_del_archivo_segun_el_modo() {
-        assert_eq!(nombre_archivo("sp500", "20261129_101502", false), "sp500_20261129_101502.log");
-        assert_eq!(nombre_archivo("sp500", "20261129_101502", true), "sp500_20261129_101502_parcial.log");
+        assert_eq!(
+            nombre_archivo("sp500", "20261129_101502", false),
+            "sp500_20261129_101502.log"
+        );
+        assert_eq!(
+            nombre_archivo("sp500", "20261129_101502", true),
+            "sp500_20261129_101502_parcial.log"
+        );
     }
 
     #[test]

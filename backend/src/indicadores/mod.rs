@@ -7,13 +7,13 @@ use std::io::Write;
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::Resultado;
+use crate::comun::consola::{Consola, miles};
 use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
-use crate::comun::salida::Atomico;
-use crate::comun::consola::{miles, Consola};
 use crate::comun::registro;
+use crate::comun::salida::Atomico;
 use crate::config::Config;
-use crate::Resultado;
 
 mod estadisticas;
 mod lectura;
@@ -86,20 +86,29 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
         n_periodos += calculados.len();
         registro::info("indicadores", format!("{simbolo}: {} períodos", calculados.len()));
 
-        match calculados.last().and_then(|ultimo| valoracion::valorar(cfg, &e, simbolo, filas, ultimo)) {
+        match calculados
+            .last()
+            .and_then(|ultimo| valoracion::valorar(cfg, &e, simbolo, filas, ultimo))
+        {
             Some(v) => {
                 // Solo se avisa lo que deja la capitalización vacía; "sin_verificar" es informativo.
                 match v.cabecera[3].as_str() {
                     "inconsistente" | "sin_acciones" => registro::aviso(
                         "indicadores",
-                        format!("{simbolo}: sin capitalización, verificación de acciones {}", v.cabecera[3]),
+                        format!(
+                            "{simbolo}: sin capitalización, verificación de acciones {}",
+                            v.cabecera[3]
+                        ),
                     ),
                     otra => registro::info("indicadores", format!("{simbolo}: verificación de acciones {otra}")),
                 }
                 valoraciones.push(v);
             }
             None => {
-                registro::aviso("indicadores", format!("{simbolo}: omitido de la valoración (sin año fiscal completo o sin precios)"));
+                registro::aviso(
+                    "indicadores",
+                    format!("{simbolo}: omitido de la valoración (sin año fiscal completo o sin precios)"),
+                );
                 omitidos.push(simbolo.clone());
             }
         }
@@ -111,7 +120,11 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
     };
     let mut escritor_v = Atomico::crear(&salida_valoracion)?;
     let nombres_v: Vec<&str> = primera.campos.iter().map(|c| c.0.as_str()).collect();
-    writeln!(escritor_v, "Symbol,PriceDate,PeriodEnd,SharesCheck,{}", nombres_v.join(","))?;
+    writeln!(
+        escritor_v,
+        "Symbol,PriceDate,PeriodEnd,SharesCheck,{}",
+        nombres_v.join(",")
+    )?;
     let mut verificacion: BTreeMap<String, usize> = BTreeMap::new();
     for v in &valoraciones {
         let mut linea = v.cabecera.join(",");
@@ -124,10 +137,17 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
     escritor_v.cerrar()?;
 
     progreso.terminar(true);
-    let resumen_acciones = verificacion.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(" · ");
+    let resumen_acciones = verificacion
+        .iter()
+        .map(|(k, n)| format!("{k} {n}"))
+        .collect::<Vec<_>>()
+        .join(" · ");
     registro::info(
         "indicadores",
-        format!("terminado: {n_periodos} períodos en {salida}, {} valoraciones en {salida_valoracion}", valoraciones.len()),
+        format!(
+            "terminado: {n_periodos} períodos en {salida}, {} valoraciones en {salida_valoracion}",
+            valoraciones.len()
+        ),
     );
     registro::info("indicadores", format!("verificación de acciones: {resumen_acciones}"));
     let mut avisos = Vec::new();

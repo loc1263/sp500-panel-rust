@@ -28,9 +28,12 @@ impl Atomico {
         parcial.push(".");
         parcial.push(EXTENSION_PARCIAL);
         let parcial = PathBuf::from(parcial);
-        let archivo = File::create(&parcial)
-            .map_err(|e| format!("no se pudo crear {}: {e}", parcial.display()))?;
-        Ok(Atomico { destino, parcial, escritor: Some(BufWriter::with_capacity(BUFFER, archivo)) })
+        let archivo = File::create(&parcial).map_err(|e| format!("no se pudo crear {}: {e}", parcial.display()))?;
+        Ok(Atomico {
+            destino,
+            parcial,
+            escritor: Some(BufWriter::with_capacity(BUFFER, archivo)),
+        })
     }
 
     pub fn cerrar(mut self) -> Resultado<()> {

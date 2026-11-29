@@ -16,7 +16,8 @@ const mejores = [...conSharpe].sort((a, b) => (b.sharpe as number) - (a.sharpe a
 const peores = [...conSharpe].sort((a, b) => (a.sharpe as number) - (b.sharpe as number)).slice(0, p.cantidad_extremos);
 const sectores = [...mercado.sectores].sort((a, b) => (b.sharpe ?? -Infinity) - (a.sharpe ?? -Infinity));
 const movimientos = empresas.filter((e) => (e.mov_extremos ?? 0) > 0).sort((a, b) => (b.mov_extremos ?? 0) - (a.mov_extremos ?? 0));
-const libre = `${(p.tasa_libre_riesgo * 100).toFixed(1)}%`;
+const libre = `${(p.tasa_libre_riesgo * 100).toFixed(2)}%`;
+const referencia = mercado.referencia;
 const umbral = `${Math.round(p.umbral_alerta_diaria * 100)}%`;
 ---
 
@@ -24,8 +25,7 @@ const umbral = `${Math.round(p.umbral_alerta_diaria * 100)}%`;
   <Seccion titulo="Método">
     <p>
       Retorno y volatilidad se calculan con el precio ajustado por dividendos y splits (retornos diarios, {p.dias_bolsa_anio} sesiones por año). <b>CAGR</b>: retorno anualizado en la ventana disponible. <b>Sharpe</b> = (CAGR − tasa libre de riesgo)
-      / volatilidad, con tasa libre de riesgo {libre}. <b>Beta</b> y <b>correlación</b>: frente a una referencia de mercado
-      equiponderada formada por las acciones del universo. Las acciones con menos de {p.min_sesiones} sesiones no tienen
+      / volatilidad, con tasa libre de riesgo {libre} ({referencia.fuente_tasa}). <b>Beta</b> y <b>correlación</b>: frente a {referencia.nombre}. Las acciones con menos de {p.min_sesiones} sesiones no tienen
       métricas anuales.
     </p>
     <div class="aviso">
@@ -44,15 +44,15 @@ const umbral = `${Math.round(p.umbral_alerta_diaria * 100)}%`;
   </Seccion>
 
   <Seccion titulo={`Mayor Sharpe (top ${p.cantidad_extremos})`}>
-    <Tabla columnas={columnasRiesgo} filas={mejores} ordenable />
+    <Tabla columnas={columnasRiesgo} filas={mejores} ordenable descargable="riesgo-mayor-sharpe.csv" />
   </Seccion>
 
   <Seccion titulo={`Menor Sharpe (últimas ${p.cantidad_extremos})`}>
-    <Tabla columnas={columnasRiesgo} filas={peores} ordenable />
+    <Tabla columnas={columnasRiesgo} filas={peores} ordenable descargable="riesgo-menor-sharpe.csv" />
   </Seccion>
 
   <Seccion titulo="Resumen por sector">
-    <Tabla columnas={columnasSector} filas={sectores} ordenable />
+    <Tabla columnas={columnasSector} filas={sectores} ordenable descargable="riesgo-por-sector.csv" />
   </Seccion>
 
   <Seccion titulo="Correlación entre sectores" nota="Correlación de los retornos diarios de la cartera equiponderada de cada sector.">

@@ -7,16 +7,31 @@ use std::fs::File;
 
 use chrono::NaiveDate;
 
+use crate::Resultado;
 use crate::comun::opciones::Opciones;
 use crate::config::Config;
-use crate::Resultado;
 
 // Columnas de sp500_fundamentales.csv que este programa necesita.
 const REQUERIDAS: &[&str] = &[
-    "Revenue", "GrossProfit", "OperatingIncome", "NetIncome", "DepreciationAmortization",
-    "OperatingCashFlow", "CapEx", "DividendsPaid", "ShareRepurchases", "InterestExpense",
-    "IncomeTax", "PretaxIncome", "TotalAssets", "CurrentAssets", "CurrentLiabilities",
-    "TotalLiabilities", "LongTermDebt", "Cash", "StockholdersEquity",
+    "Revenue",
+    "GrossProfit",
+    "OperatingIncome",
+    "NetIncome",
+    "DepreciationAmortization",
+    "OperatingCashFlow",
+    "CapEx",
+    "DividendsPaid",
+    "ShareRepurchases",
+    "InterestExpense",
+    "IncomeTax",
+    "PretaxIncome",
+    "TotalAssets",
+    "CurrentAssets",
+    "CurrentLiabilities",
+    "TotalLiabilities",
+    "LongTermDebt",
+    "Cash",
+    "StockholdersEquity",
 ];
 
 fn leer_csv(ruta: &str) -> Resultado<csv::Reader<File>> {
@@ -34,10 +49,17 @@ pub struct FilaF {
 }
 
 // Lee sec_fundamentales.csv agrupado por símbolo, en el orden del archivo.
-fn leer_fundamentales(cfg: &Config, ruta: &str) -> Resultado<(HashMap<String, usize>, Vec<(String, Vec<FilaF>)>)> {
+type Columnas = HashMap<String, usize>;
+type Grupos = Vec<(String, Vec<FilaF>)>;
+
+fn leer_fundamentales(cfg: &Config, ruta: &str) -> Resultado<(Columnas, Grupos)> {
     let mut lector = leer_csv(ruta)?;
-    let col: HashMap<String, usize> =
-        lector.headers()?.iter().enumerate().map(|(i, h)| (h.to_string(), i)).collect();
+    let col: HashMap<String, usize> = lector
+        .headers()?
+        .iter()
+        .enumerate()
+        .map(|(i, h)| (h.to_string(), i))
+        .collect();
     for n in REQUERIDAS {
         if !col.contains_key(*n) {
             return Err(format!("falta la columna {n} en {ruta}").into());
@@ -49,7 +71,10 @@ fn leer_fundamentales(cfg: &Config, ruta: &str) -> Resultado<(HashMap<String, us
         let fila = FilaF {
             fin: fecha(&r[2], &cfg.general.formato_fecha)?,
             tipo: r[3].to_string(),
-            v: r.iter().enumerate().map(|(i, x)| if i >= 4 { x.parse().ok() } else { None }).collect(),
+            v: r.iter()
+                .enumerate()
+                .map(|(i, x)| if i >= 4 { x.parse().ok() } else { None })
+                .collect(),
         };
         match grupos.last_mut() {
             Some((s, filas)) if s == &r[0] => filas.push(fila),
@@ -69,7 +94,9 @@ fn leer_precios(cfg: &Config, ruta: &str) -> Resultado<HashMap<String, Precios>>
     let mut mapa: HashMap<String, Precios> = HashMap::new();
     for r in leer_csv(ruta)?.records() {
         let r = r?;
-        let (Ok(close), Ok(adj)) = (r[5].parse::<f64>(), r[6].parse::<f64>()) else { continue };
+        let (Ok(close), Ok(adj)) = (r[5].parse::<f64>(), r[6].parse::<f64>()) else {
+            continue;
+        };
         let s = mapa.entry(r[0].to_string()).or_insert_with(|| Precios {
             fechas: Vec::new(),
             close: Vec::new(),
@@ -86,8 +113,12 @@ fn leer_splits(cfg: &Config, ruta: &str) -> Resultado<HashMap<String, Vec<(Naive
     let mut mapa: HashMap<String, Vec<(NaiveDate, f64)>> = HashMap::new();
     for r in leer_csv(ruta)?.records() {
         let r = r?;
-        let (Ok(n), Ok(d)) = (r[2].parse::<f64>(), r[3].parse::<f64>()) else { continue };
-        mapa.entry(r[0].to_string()).or_default().push((fecha(&r[1], &cfg.general.formato_fecha)?, n / d));
+        let (Ok(n), Ok(d)) = (r[2].parse::<f64>(), r[3].parse::<f64>()) else {
+            continue;
+        };
+        mapa.entry(r[0].to_string())
+            .or_default()
+            .push((fecha(&r[1], &cfg.general.formato_fecha)?, n / d));
     }
     Ok(mapa)
 }
@@ -143,16 +174,23 @@ fn leer_acciones(cfg: &Config, ruta: &str) -> Resultado<Acciones> {
         }
         if es_diluida {
             let formato = &cfg.general.formato_fecha;
-            let (Ok(inicio), Ok(fin), Ok(valor)) =
-                (fecha(campo(5), formato), fecha(campo(6), formato), campo(7).parse::<f64>())
-            else {
+            let (Ok(inicio), Ok(fin), Ok(valor)) = (
+                fecha(campo(5), formato),
+                fecha(campo(6), formato),
+                campo(7).parse::<f64>(),
+            ) else {
                 continue;
             };
             let dias = (fin - inicio).num_days();
             if dias < trimestre.0 || dias > trimestre.1 {
                 continue;
             }
-            let nueva = Diluidas { fin, presentado: fecha(campo(11), formato)?, accession: campo(12).to_string(), valor };
+            let nueva = Diluidas {
+                fin,
+                presentado: fecha(campo(11), formato)?,
+                accession: campo(12).to_string(),
+                valor,
+            };
             let simbolo = campo(0).to_string();
             let reemplaza = diluidas
                 .get(&simbolo)
@@ -169,7 +207,12 @@ fn leer_acciones(cfg: &Config, ruta: &str) -> Resultado<Acciones> {
         let accession = campo(12).to_string();
         if es_portada {
             let presentado = fecha(campo(11), &cfg.general.formato_fecha)?;
-            portadas.entry(simbolo).or_default().push(Portada { fin, presentado, accession, valor });
+            portadas.entry(simbolo).or_default().push(Portada {
+                fin,
+                presentado,
+                accession,
+                valor,
+            });
         } else {
             balances.entry((simbolo, accession)).or_default().push((fin, valor));
         }

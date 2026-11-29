@@ -2,7 +2,7 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-11-29
 
-import { cpSync, existsSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,4 +16,9 @@ if (!existsSync(join(origen, 'meta.json'))) {
 }
 rmSync(destino, { recursive: true, force: true });
 cpSync(origen, destino, { recursive: true });
+// Copia pública de las empresas para descargar desde el sitio.
+const publico = join(raiz, 'public', 'datos');
+rmSync(publico, { recursive: true, force: true });
+mkdirSync(publico, { recursive: true });
+cpSync(join(origen, 'empresas.json'), join(publico, 'empresas.json'));
 console.log(`Datos copiados: ${origen} -> ${destino}`);

@@ -5,10 +5,10 @@
 use reqwest::blocking::Client;
 use serde::Deserialize;
 
+use crate::Resultado;
 use crate::comun::opciones::Opciones;
 use crate::comun::salida::Atomico;
 use crate::config::Config;
-use crate::Resultado;
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 pub struct Empresa {
@@ -43,12 +43,16 @@ pub fn empresas(cfg: &Config, opciones: &Opciones) -> Resultado<Vec<Empresa>> {
         Some(pedidos) => pedidos
             .iter()
             .map(|s| {
-                todas.iter().find(|e| &e.simbolo == s).cloned().unwrap_or_else(|| Empresa {
-                    simbolo: s.clone(),
-                    nombre: String::new(),
-                    sector: String::new(),
-                    subindustria: String::new(),
-                })
+                todas
+                    .iter()
+                    .find(|e| &e.simbolo == s)
+                    .cloned()
+                    .unwrap_or_else(|| Empresa {
+                        simbolo: s.clone(),
+                        nombre: String::new(),
+                        sector: String::new(),
+                        subindustria: String::new(),
+                    })
             })
             .collect(),
         None => todas,
@@ -69,7 +73,10 @@ pub fn guardar(empresas: &[Empresa], ruta: &str) -> Resultado<()> {
     for e in empresas {
         escritor.write_record([&e.simbolo, &e.nombre, &e.sector, &e.subindustria])?;
     }
-    escritor.into_inner().map_err(|e| format!("no se pudo escribir {ruta}: {e}"))?.cerrar()
+    escritor
+        .into_inner()
+        .map_err(|e| format!("no se pudo escribir {ruta}: {e}"))?
+        .cerrar()
 }
 
 #[cfg(test)]

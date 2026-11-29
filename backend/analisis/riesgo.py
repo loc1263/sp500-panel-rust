@@ -2,6 +2,8 @@
 # Autor: Luis Oyanader C + Claude
 # Fecha: 2026-11-29
 
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
 
@@ -52,12 +54,46 @@ def mercado_equiponderado(ret: pd.DataFrame) -> pd.Series:
     return ret.mean(axis=1, skipna=True)
 
 
+@dataclass
+class Referencia:
+    nombre: str  # texto para mostrar: "S&P 500 (^GSPC)" o "promedio simple del universo"
+    mercado: pd.Series  # retornos diarios de la referencia de mercado
+    indice: pd.Series  # nivel de la referencia en base 100, para graficar
+    tasa_libre: float  # tasa libre de riesgo anual (0.04 = 4 %)
+    fuente_tasa: str
+
+
+def referencia(datos: Datos, cfg: dict) -> Referencia:
+    """Referencia de mercado y tasa libre de riesgo; si faltan los datos de Yahoo se usa una alternativa."""
+    r = cfg["riesgo"]
+    ret = retornos(datos.ajustado)
+    simbolo = r["indice"]
+    if simbolo in datos.referencias.columns and datos.referencias[simbolo].notna().sum() > r["min_sesiones"]:
+        nivel = datos.referencias[simbolo].dropna()
+        mercado = nivel.pct_change(fill_method=None).reindex(ret.index)
+        indice = (nivel / nivel.iloc[0] * 100).reindex(ret.index)
+        nombre = f"S&P 500 ({simbolo})"
+    else:
+        mercado = mercado_equiponderado(ret)
+        indice = (1 + mercado.fillna(0)).cumprod() * 100
+        nombre = "promedio simple del universo"
+
+    tasa, fuente = r["tasa_libre_fija"], f"fija ({r['tasa_libre_fija']:.1%})"
+    simbolo_tasa = r["tasa_libre_simbolo"]
+    if r["tasa_libre_modo"] == "irx" and simbolo_tasa in datos.referencias.columns:
+        serie = datos.referencias[simbolo_tasa].dropna()
+        if len(serie):
+            tasa, fuente = float(serie.mean()) / 100, f"{simbolo_tasa}, promedio del período"
+    return Referencia(nombre, mercado, indice, tasa, fuente)
+
+
 def estadisticas(datos: Datos, cfg: dict, progreso=None) -> pd.DataFrame:
     r = cfg["riesgo"]
     k = r["dias_bolsa_anio"]
     ajustado = datos.ajustado
     ret = retornos(ajustado)
-    mercado = mercado_equiponderado(ret)
+    ref = referencia(datos, cfg)
+    mercado = ref.mercado
     filas = []
     for i, sim in enumerate(ajustado.columns, 1):
         if progreso:
@@ -77,7 +113,7 @@ def estadisticas(datos: Datos, cfg: dict, progreso=None) -> pd.DataFrame:
                 "CAGR": crec,
                 "Vol": vol,
                 "Vol_1A": rs.tail(k).std() * np.sqrt(k) if len(rs) > k else np.nan,
-                "Sharpe": (crec - r["tasa_libre_riesgo"]) / vol if vol and vol > 0 else np.nan,
+                "Sharpe": (crec - ref.tasa_libre) / vol if vol and vol > 0 else np.nan,
                 "MaxDD": dd,
                 "Calmar": crec / abs(dd) if dd and dd < 0 else np.nan,
                 "Beta": b,

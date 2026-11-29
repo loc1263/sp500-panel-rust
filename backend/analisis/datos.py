@@ -26,6 +26,7 @@ class Datos:
     indicadores: pd.DataFrame  # una fila por símbolo y trimestre fiscal, con métricas derivadas
     cierre: pd.DataFrame  # fechas x símbolos, Close (ajustado por splits)
     ajustado: pd.DataFrame  # fechas x símbolos, AdjClose (incluye dividendos)
+    referencias: pd.DataFrame  # fechas x símbolos de referencia (índice, tasa), columna Close; puede estar vacío
 
 
 def _ruta(cfg_pipeline: dict, seccion: str, clave: str) -> Path:
@@ -72,7 +73,16 @@ def cargar(cfg_pipeline: dict, cfg: dict) -> Datos:
     )
     cierre = px.pivot(index="Date", columns="Symbol", values="Close").sort_index()
     ajustado = px.pivot(index="Date", columns="Symbol", values="AdjClose").sort_index()
-    return Datos(empresas, val, ind, cierre, ajustado)
+
+    ruta_ref = _ruta(cfg_pipeline, "precios", "salida_referencias")
+    if ruta_ref.exists():
+        ref = pd.read_csv(ruta_ref, usecols=["Symbol", "Date", "Close"], parse_dates=["Date"])
+        referencias = (
+            ref.pivot(index="Date", columns="Symbol", values="Close").sort_index() if len(ref) else pd.DataFrame()
+        )
+    else:
+        referencias = pd.DataFrame()
+    return Datos(empresas, val, ind, cierre, ajustado, referencias)
 
 
 def ultimo_periodo(ind: pd.DataFrame) -> pd.DataFrame:

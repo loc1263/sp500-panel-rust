@@ -12,7 +12,7 @@ Flujo: `backend` (cargo run) → `backend/output/*.csv` → `python -m analisis`
 
 Pipeline en Rust: un solo binario (`sp500`) con tres etapas:
 
-- `precios` (`src/precios.rs`): precios diarios de 5 años y splits desde Yahoo Finance → `output/sp500_precios_5y.csv`, `output/sp500_splits.csv`; también la lista de empresas con sector (`output/sp500_empresas.csv`).
+- `precios` (`src/precios.rs`): precios diarios de 5 años y splits desde Yahoo Finance → `output/sp500_precios_5y.csv`, `output/sp500_splits.csv`; también la lista de empresas con sector (`output/sp500_empresas.csv`) y las referencias de mercado (`output/referencias.csv`: el índice `^GSPC` y la tasa `^IRX`, rendimiento anual en % de las letras del Tesoro a 13 semanas).
 - `sec` (`src/sec/`): datos XBRL (`companyfacts`) de los 10-K y 10-Q desde SEC EDGAR → `output/sec_companyfacts.csv` (formato largo) y `output/sec_fundamentales.csv` (tabla ancha: una fila por empresa y período, una columna por métrica; las métricas, sus conceptos XBRL y los períodos se definen en `[fundamentales]` de `config.toml`).
 - `indicadores` (`src/indicadores/`): calcula, sin descargar nada, `output/sp500_indicadores.csv` (trimestrales, TTM, márgenes, retornos, apalancamiento, crecimiento por empresa y trimestre fiscal) y `output/sp500_valoracion.csv` (una fila por empresa: capitalización, múltiplos y estadísticas de precio). Depende de `precios` y `sec`.
 
@@ -41,12 +41,23 @@ Requiere `pip install -r analisis/requirements.txt`. Parámetros en `analisis/co
 - Toda la lógica de cálculo vive en el backend; el frontend solo presenta (y calcula medianas por sector y comparables al compilar).
 - Comandos (desde `frontend/`): `npm ci`, `npm run build` (copia los datos, comprueba tipos con `astro check` y compila a `dist/`), `npm run dev` (desarrollo; hay que detenerlo al terminar). Para publicar bajo un subdirectorio se definen `SITE_URL` y `SITE_BASE` (lo hace el workflow).
 - El sitio es estático: no hay servidor ni base de datos; cada corrida diaria vuelve a generar todas las páginas.
+- Descarga de datos: las tablas con `descargable` exportan a CSV las filas visibles (con búsqueda aplicada); `/datos/empresas.json` trae todas las empresas (`public/datos` lo copia `scripts/copiar-datos.mjs`; no se versiona).
+- Presentación: modo oscuro según el sistema (`prefers-color-scheme`, incluidos los gráficos), diseño adaptable a móvil (puntos de quiebre en `styles/global.css`) y página 404.
+- Contrato de datos: `src/lib/validar.ts` comprueba la forma de los JSON al compilar (un cambio incompatible falla el build con un mensaje claro) y `backend/analisis/tests/test_contrato.py` compara los campos exportados con `src/lib/tipos.ts`. Al agregar o quitar un campo hay que cambiar `exportar.py`, `tipos.ts` y `validar.ts` juntos.
 
 ### Corrida diaria en GitHub Actions
 
 - Secreto requerido: `SEC_USER_AGENT` con «Nombre correo@dominio.com» (Settings > Secrets and variables > Actions). Pages debe estar en Settings > Pages > Source: GitHub Actions.
 - Riesgo conocido: Yahoo Finance puede limitar o bloquear las IP de los runners de GitHub; si la etapa `precios` falla, el workflow se detiene y el sitio publicado anterior se conserva.
 - El log de cada corrida se sube como artefacto (`log`, 14 días).
+
+## Calidad del código
+
+- Rust (`backend/`): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` y `cargo test --release` (formato en `rustfmt.toml`, ancho 120).
+- Python (`backend/`): `ruff check .`, `ruff format --check .` y las pruebas de `analisis/tests` (configuración en `pyproject.toml`).
+- Frontend (`frontend/`): `npx astro check`.
+- `.github/workflows/verificacion.yml` ejecuta todo esto en cada push y pull request; `.github/dependabot.yml` propone actualizaciones semanales. Antes de dar un cambio por terminado se corren estas verificaciones.
+- `README.md` es la guía para personas; este archivo describe criterios y decisiones.
 
 ## Prioridades
 
@@ -105,12 +116,13 @@ Este proyecto debe priorizar, en este orden de importancia cuando haya conflicto
   - Las métricas de calidad incluyen alternativas que casi toda empresa tiene (`NetMargin`, `PretaxMargin`, `EquityToAssets`, crecimiento de la utilidad neta, estabilidad del margen neto) para no dejar sin puntaje a quien no reporta utilidad operativa (p. ej. Lilly, bancos).
   - Un ratio queda vacío si el denominador es nulo, negativo o falta; los cambios interanuales, si la base es ≤ 0.
   - El primer año fiscal de la ventana no tiene TTM ni interanual en los trimestres Q1–Q3 (falta el año previo). Los trimestres se ubican por la fecha de cierre del año fiscal (`posiciones` y `tolerancia_dias`).
-  - `NetDebt` y `EV_Simplified` usan solo la deuda de largo plazo no corriente: no incluyen la porción corriente ni arrendamientos. `DebtToEquity` también.
+  - Deuda total (`TotalDebt`) = deuda de largo plazo + porción corriente (sin contarla dos veces: el concepto «total» ya la incluye) + arrendamientos financieros; los operativos no se suman porque su costo ya está descontado en el EBITDA. `NetDebt` = deuda total − efectivo, `EV` = capitalización + deuda neta y `DebtToEquity` usan la deuda total. Se toma el primer concepto disponible de cada componente, así que a una empresa que reporte la deuda corriente en varios conceptos puede faltarle alguno.
   - Símbolos con historia corta (p. ej. `XOM`, `HONA`, `VYLR`, por reorganizaciones y spin-offs con CIK nuevo) no tienen año fiscal completo y quedan fuera de indicadores y valoración.
 - **Precios con huecos tras un split:** Yahoo puede devolver cierres vacíos después de un split (caso SNDK, 2026-11-20); esas sesiones se omiten y el símbolo queda con el último precio anterior. El factor de splits de la valoración no tiene límite superior de fecha porque Yahoo ajusta los precios por todos sus splits, incluso posteriores a la última barra con precio. El reporte de `precios` y la columna "Revisar" del screening marcan los símbolos con precio desactualizado.
 - **Valoración (`sp500_valoracion.csv`):**
   - Capitalización = último `Close` (ya ajustado por splits) × acciones, llevadas a la base actual con todos los splits posteriores a la presentación del informe.
   - Fuente de las acciones (`SharesCheck`): la **portada** del último informe se acepta (`ok`) si la respalda el balance (misma presentación) **o** el promedio ponderado de acciones diluidas del último trimestre; el balance a veces cuenta acciones emitidas y no en circulación, por eso el promedio diluido es un segundo testigo (también se acepta reescalado ×1.000 o ×1.000.000: hay empresas que lo informan en millones). `sin_verificar`: ningún otro dato; `inconsistente`: los datos discrepan (capitalización vacía); `promedio_diluido`: no hay portada (típico de varias clases de acciones) y se usa el promedio diluido, que coincide con la portada dentro de ±2 % en la mayoría de los casos y se acepta solo si el P/S es verosímil (`ps_min`–`ps_max`); `sin_acciones`: no hay ningún dato.
   - Una empresa con varias clases se valora con el precio de una sola clase.
+  - Beta y correlación se calculan frente al **S&P 500 real (`^GSPC`)**; si no está disponible se usa el promedio simple de las acciones del universo. La tasa libre de riesgo del Sharpe es el promedio del período de `^IRX` (`tasa_libre_modo` en `analisis/config.toml`; si falta, `tasa_libre_fija`). El sitio muestra qué referencia y qué tasa se usaron.
   - Retornos y volatilidad usan `AdjClose` (incluye dividendos); máximos y mínimos de 52 semanas, `Close`. `AdjClose` varía en la 6.ª cifra significativa entre descargas por el redondeo de Yahoo.
 - **SEC (`sec_companyfacts.csv`):** una misma cifra aparece en varias filas porque los informes repiten períodos anteriores. `Accession`, `Filed` y `Frame` permiten distinguir y deduplicar; no sumar filas sin deduplicar antes.

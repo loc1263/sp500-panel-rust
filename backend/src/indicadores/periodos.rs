@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use chrono::{Datelike, Days, NaiveDate};
 
 use super::lectura::FilaF;
-use super::{ratio, variacion, Fmt, Valores};
+use super::{Fmt, Valores, ratio, variacion};
 use crate::config::Config;
 
 // Columnas de sp500_indicadores.csv, en orden. Los montos van en USD.
@@ -28,6 +28,7 @@ pub const COLUMNAS: &[(&str, Fmt)] = &[
     ("FCF_TTM", Fmt::Monto),
     ("DividendsPaid_TTM", Fmt::Monto),
     ("ShareRepurchases_TTM", Fmt::Monto),
+    ("TotalDebt", Fmt::Monto),
     ("NetDebt", Fmt::Monto),
     ("GrossMargin", Fmt::Ratio),
     ("OperatingMargin", Fmt::Ratio),
@@ -72,7 +73,10 @@ fn cierres_fiscales(mut fechas: Vec<NaiveDate>, tolerancia: i64) -> Vec<NaiveDat
         let d = (a.ordinal0() as i64 - b.ordinal0() as i64).abs();
         d.min(366 - d) <= tolerancia
     };
-    let Some(habitual) = fechas.iter().copied().max_by_key(|f| (fechas.iter().filter(|g| cerca(f, g)).count(), *f))
+    let Some(habitual) = fechas
+        .iter()
+        .copied()
+        .max_by_key(|f| (fechas.iter().filter(|g| cerca(f, g)).count(), *f))
     else {
         return fechas;
     };
@@ -91,15 +95,24 @@ pub fn calcular(cfg: &Config, col: &HashMap<String, usize>, filas: &[FilaF]) -> 
 
     // Los períodos anuales con estado de resultados son los candidatos a cierre fiscal; si ninguno lo tiene
     // (datos incompletos) se consideran todos.
-    let con_resultados = [Some(m("Revenue")), col.get("NetInterestIncome").copied(), Some(m("OperatingIncome")), Some(m("PretaxIncome"))];
+    let con_resultados = [
+        Some(m("Revenue")),
+        col.get("NetInterestIncome").copied(),
+        Some(m("OperatingIncome")),
+        Some(m("PretaxIncome")),
+    ];
     let anuales = || filas.iter().filter(|f| f.tipo == pos[ultimo].periodo);
-    let mut candidatos: Vec<NaiveDate> =
-        anuales().filter(|f| con_resultados.iter().flatten().any(|&c| f.v[c].is_some())).map(|f| f.fin).collect();
+    let mut candidatos: Vec<NaiveDate> = anuales()
+        .filter(|f| con_resultados.iter().flatten().any(|&c| f.v[c].is_some()))
+        .map(|f| f.fin)
+        .collect();
     if candidatos.is_empty() {
         candidatos = anuales().map(|f| f.fin).collect();
     }
     let cierres = cierres_fiscales(candidatos, ind.tolerancia_dias);
-    let Some(&ultimo_cierre) = cierres.last() else { return Vec::new() };
+    let Some(&ultimo_cierre) = cierres.last() else {
+        return Vec::new();
+    };
     // Un año fiscal más, sin cierre aún, para ubicar los trimestres ya reportados.
     let mut anclas = cierres.clone();
     anclas.push(ultimo_cierre + Days::new(ind.dias_anio as u64));
@@ -125,7 +138,10 @@ pub fn calcular(cfg: &Config, col: &HashMap<String, usize>, filas: &[FilaF]) -> 
     // Año fiscal inmediatamente anterior, solo si es contiguo.
     let previa = |i: usize| -> Option<usize> {
         let j = i.checked_sub(1)?;
-        ((anclas[i] - anclas[j]).num_days() - ind.dias_anio).abs().le(&ind.tolerancia_dias).then_some(j)
+        ((anclas[i] - anclas[j]).num_days() - ind.dias_anio)
+            .abs()
+            .le(&ind.tolerancia_dias)
+            .then_some(j)
     };
     let ytd = |i: usize, p: usize, c: usize| -> Option<f64> { ancla[i][p].and_then(|f| f.v[c]) };
     // Q2 y Q3 usan el dato trimestral reportado si existe; si no, la diferencia de acumulados.
@@ -136,7 +152,10 @@ pub fn calcular(cfg: &Config, col: &HashMap<String, usize>, filas: &[FilaF]) -> 
         }
         if p < ultimo {
             let reportado = ancla[i][p].and_then(|f| {
-                filas.iter().find(|x| x.tipo == pos[0].periodo && x.fin == f.fin).and_then(|x| x.v[c])
+                filas
+                    .iter()
+                    .find(|x| x.tipo == pos[0].periodo && x.fin == f.fin)
+                    .and_then(|x| x.v[c])
             });
             if reportado.is_some() {
                 return reportado;
@@ -159,11 +178,12 @@ pub fn calcular(cfg: &Config, col: &HashMap<String, usize>, filas: &[FilaF]) -> 
     let ing_trim = |i: usize, p: usize| {
         trim(i, p, c_ing).or_else(|| Some(trim(i, p, c_intereses?)? + trim(i, p, c_no_intereses?)?))
     };
-    let ing_ttm = |i: usize, p: usize| {
-        ttm(i, p, c_ing).or_else(|| Some(ttm(i, p, c_intereses?)? + ttm(i, p, c_no_intereses?)?))
-    };
+    let ing_ttm =
+        |i: usize, p: usize| ttm(i, p, c_ing).or_else(|| Some(ttm(i, p, c_intereses?)? + ttm(i, p, c_no_intereses?)?));
 
     let mut salida = Vec::new();
+    // Los índices recorren varias estructuras paralelas (anclas, posiciones y las funciones de acumulados).
+    #[allow(clippy::needless_range_loop)]
     for i in 0..anclas.len() {
         for p in 0..pos.len() {
             let Some(f) = ancla[i][p] else { continue };
@@ -184,7 +204,9 @@ pub fn calcular(cfg: &Config, col: &HashMap<String, usize>, filas: &[FilaF]) -> 
             let ingresos = ing_ttm(i, p);
             let bruta = ttm(i, p, m("GrossProfit"));
             let utilidad_op = ttm(i, p, m("OperatingIncome"));
-            let ebitda = utilidad_op.zip(ttm(i, p, m("DepreciationAmortization"))).map(|(o, d)| o + d);
+            let ebitda = utilidad_op
+                .zip(ttm(i, p, m("DepreciationAmortization")))
+                .map(|(o, d)| o + d);
             let utilidad = ttm(i, p, m("NetIncome"));
             let flujo = ttm(i, p, m("OperatingCashFlow"));
             let capex = ttm(i, p, m("CapEx"));
@@ -202,9 +224,20 @@ pub fn calcular(cfg: &Config, col: &HashMap<String, usize>, filas: &[FilaF]) -> 
 
             let activos = f.v[m("TotalAssets")];
             let patrimonio = f.v[m("StockholdersEquity")];
-            let deuda = f.v[m("LongTermDebt")];
+            // Deuda total: largo plazo y porción corriente sin contarla dos veces (el concepto «total» ya la incluye)
+            // más los arrendamientos financieros.
+            let saldo = |nombre: &str| col.get(nombre).and_then(|&c| f.v[c]);
+            let largo_plazo = match (saldo("LongTermDebtNoncurrent"), saldo("DebtCurrent")) {
+                (Some(l), Some(c)) => Some(l + c),
+                (l, c) => saldo("LongTermDebtTotal").or(l).or(c),
+            };
+            let deuda = match (largo_plazo, saldo("FinanceLeaseLiability")) {
+                (None, None) => None,
+                (a, b) => Some(a.unwrap_or(0.0) + b.unwrap_or(0.0)),
+            };
             let efectivo = f.v[m("Cash")];
             let deuda_neta = deuda.zip(efectivo).map(|(d, e)| d - e);
+            poner(&mut v, "TotalDebt", deuda);
             poner(&mut v, "NetDebt", deuda_neta);
             poner(&mut v, "GrossMargin", ratio(bruta, ingresos));
             poner(&mut v, "OperatingMargin", ratio(utilidad_op, ingresos));
@@ -215,19 +248,47 @@ pub fn calcular(cfg: &Config, col: &HashMap<String, usize>, filas: &[FilaF]) -> 
             poner(&mut v, "ROE", ratio(utilidad, patrimonio));
             poner(&mut v, "ROA", ratio(utilidad, activos));
             poner(&mut v, "AssetTurnover", ratio(ingresos, activos));
-            poner(&mut v, "CurrentRatio", ratio(f.v[m("CurrentAssets")], f.v[m("CurrentLiabilities")]));
+            poner(
+                &mut v,
+                "CurrentRatio",
+                ratio(f.v[m("CurrentAssets")], f.v[m("CurrentLiabilities")]),
+            );
             poner(&mut v, "DebtToEquity", ratio(deuda, patrimonio));
-            poner(&mut v, "LiabilitiesToAssets", ratio(f.v[m("TotalLiabilities")], activos));
+            poner(
+                &mut v,
+                "LiabilitiesToAssets",
+                ratio(f.v[m("TotalLiabilities")], activos),
+            );
             poner(&mut v, "EquityToAssets", ratio(patrimonio, activos));
             poner(&mut v, "NetDebtToEBITDA", ratio(deuda_neta, ebitda));
-            poner(&mut v, "InterestCoverage", ratio(utilidad_op, ttm(i, p, m("InterestExpense"))));
-            poner(&mut v, "EffectiveTaxRate", ratio(ttm(i, p, m("IncomeTax")), ttm(i, p, m("PretaxIncome"))));
+            poner(
+                &mut v,
+                "InterestCoverage",
+                ratio(utilidad_op, ttm(i, p, m("InterestExpense"))),
+            );
+            poner(
+                &mut v,
+                "EffectiveTaxRate",
+                ratio(ttm(i, p, m("IncomeTax")), ttm(i, p, m("PretaxIncome"))),
+            );
             if let Some(j) = j {
                 poner(&mut v, "Revenue_YoY", variacion(ingresos_q, ing_trim(j, p)));
-                poner(&mut v, "OperatingIncome_YoY", variacion(utilidad_op_q, trim(j, p, m("OperatingIncome"))));
-                poner(&mut v, "NetIncome_YoY", variacion(utilidad_q, trim(j, p, m("NetIncome"))));
+                poner(
+                    &mut v,
+                    "OperatingIncome_YoY",
+                    variacion(utilidad_op_q, trim(j, p, m("OperatingIncome"))),
+                );
+                poner(
+                    &mut v,
+                    "NetIncome_YoY",
+                    variacion(utilidad_q, trim(j, p, m("NetIncome"))),
+                );
             }
-            salida.push(PeriodoFiscal { fin: f.fin, nombre: format!("Q{}", p + 1), v });
+            salida.push(PeriodoFiscal {
+                fin: f.fin,
+                nombre: format!("Q{}", p + 1),
+                v,
+            });
         }
     }
     salida
@@ -238,10 +299,25 @@ mod tests {
     use super::*;
 
     const NOMBRES: [&str; 19] = [
-        "Revenue", "GrossProfit", "OperatingIncome", "NetIncome", "DepreciationAmortization",
-        "OperatingCashFlow", "CapEx", "DividendsPaid", "ShareRepurchases", "InterestExpense",
-        "IncomeTax", "PretaxIncome", "TotalAssets", "CurrentAssets", "CurrentLiabilities",
-        "TotalLiabilities", "LongTermDebt", "Cash", "StockholdersEquity",
+        "Revenue",
+        "GrossProfit",
+        "OperatingIncome",
+        "NetIncome",
+        "DepreciationAmortization",
+        "OperatingCashFlow",
+        "CapEx",
+        "DividendsPaid",
+        "ShareRepurchases",
+        "InterestExpense",
+        "IncomeTax",
+        "PretaxIncome",
+        "TotalAssets",
+        "CurrentAssets",
+        "CurrentLiabilities",
+        "TotalLiabilities",
+        "LongTermDebt",
+        "Cash",
+        "StockholdersEquity",
     ];
 
     fn d(a: i32, m: u32, dia: u32) -> NaiveDate {
@@ -251,7 +327,11 @@ mod tests {
     fn fila(fin: NaiveDate, tipo: &str, ingresos: f64) -> FilaF {
         let mut v = vec![None; NOMBRES.len()];
         v[0] = Some(ingresos);
-        FilaF { fin, tipo: tipo.to_string(), v }
+        FilaF {
+            fin,
+            tipo: tipo.to_string(),
+            v,
+        }
     }
 
     fn valor(r: &[PeriodoFiscal], fin: NaiveDate, clave: &str) -> Option<f64> {
@@ -276,10 +356,74 @@ mod tests {
     }
 
     #[test]
+    fn la_deuda_total_no_cuenta_dos_veces_la_porcion_corriente() {
+        let cfg: Config = toml::from_str(include_str!("../../config.toml")).unwrap();
+        let extra = [
+            "LongTermDebtNoncurrent",
+            "LongTermDebtTotal",
+            "DebtCurrent",
+            "FinanceLeaseLiability",
+        ];
+        let col: HashMap<String, usize> = NOMBRES
+            .iter()
+            .chain(extra.iter())
+            .enumerate()
+            .map(|(i, n)| (n.to_string(), i))
+            .collect();
+        let deuda = |datos: &[(&str, f64)]| {
+            let mut v = vec![None; col.len()];
+            for (nombre, valor) in datos {
+                v[col[*nombre]] = Some(*valor);
+            }
+            let filas = vec![FilaF {
+                fin: d(2023, 12, 31),
+                tipo: "FY".to_string(),
+                v,
+            }];
+            calcular(&cfg, &col, &filas)
+                .iter()
+                .find_map(|p| p.v.get("TotalDebt").copied())
+        };
+        assert_eq!(
+            deuda(&[("LongTermDebtNoncurrent", 100.0), ("DebtCurrent", 20.0)]),
+            Some(120.0)
+        );
+        // El concepto «total» ya incluye la porción corriente.
+        assert_eq!(
+            deuda(&[("LongTermDebtTotal", 150.0), ("DebtCurrent", 20.0)]),
+            Some(150.0)
+        );
+        assert_eq!(deuda(&[("LongTermDebtNoncurrent", 100.0)]), Some(100.0));
+        assert_eq!(
+            deuda(&[("DebtCurrent", 20.0), ("FinanceLeaseLiability", 10.0)]),
+            Some(30.0)
+        );
+        assert_eq!(
+            deuda(&[("LongTermDebtNoncurrent", 100.0), ("FinanceLeaseLiability", 10.0)]),
+            Some(110.0)
+        );
+        assert_eq!(deuda(&[]), None);
+    }
+
+    #[test]
     fn los_flujos_de_12_meses_moviles_no_son_cierres_fiscales() {
-        let fechas = vec![d(2023, 12, 31), d(2024, 12, 31), d(2025, 3, 31), d(2025, 6, 30), d(2025, 12, 31), d(2025, 9, 30), d(2026, 3, 31)];
-        assert_eq!(cierres_fiscales(fechas, 15), vec![d(2023, 12, 31), d(2024, 12, 31), d(2025, 12, 31)]);
-        assert_eq!(cierres_fiscales(vec![d(2025, 9, 27), d(2026, 9, 26)], 15), vec![d(2025, 9, 27), d(2026, 9, 26)]);
+        let fechas = vec![
+            d(2023, 12, 31),
+            d(2024, 12, 31),
+            d(2025, 3, 31),
+            d(2025, 6, 30),
+            d(2025, 12, 31),
+            d(2025, 9, 30),
+            d(2026, 3, 31),
+        ];
+        assert_eq!(
+            cierres_fiscales(fechas, 15),
+            vec![d(2023, 12, 31), d(2024, 12, 31), d(2025, 12, 31)]
+        );
+        assert_eq!(
+            cierres_fiscales(vec![d(2025, 9, 27), d(2026, 9, 26)], 15),
+            vec![d(2025, 9, 27), d(2026, 9, 26)]
+        );
         assert!(cierres_fiscales(vec![], 15).is_empty());
     }
 

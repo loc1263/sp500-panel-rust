@@ -7,7 +7,7 @@ import Seccion from '../../components/Seccion.astro';
 import Tarjetas from '../../components/Tarjetas.astro';
 import Tabla from '../../components/Tabla.astro';
 import Grafico from '../../components/Grafico.astro';
-import { empresas, ficha as cargarFicha, mediana, meta } from '../../lib/datos';
+import { empresas, ficha as cargarFicha, mediana, mercado, meta } from '../../lib/datos';
 import { columnasComparables } from '../../lib/columnas';
 import { AVISOS_ACCIONES } from '../../lib/etiquetas';
 import { mult, num, pct, puntos, usd } from '../../lib/formato';
@@ -38,7 +38,7 @@ if (!comparables.some((x) => x.simbolo === e.simbolo)) comparables.splice(9, 1, 
 
 const aviso = e.acciones ? AVISOS_ACCIONES[e.acciones] : undefined;
 const rango = e.rank_sector !== null ? `#${e.rank_sector} de ${e.empresas_sector} en su sector` : 'sin puntaje';
-const libre = `${(meta.parametros.tasa_libre_riesgo * 100).toFixed(1)}%`;
+const libre = `${(meta.parametros.tasa_libre_riesgo * 100).toFixed(2)}%`;
 ---
 
 <Base titulo={`${e.simbolo} · ${e.nombre}`} subtitulo={`${e.sector} · ${e.subindustria} · datos al ${meta.fecha_datos}`}>
@@ -109,7 +109,7 @@ const libre = `${(meta.parametros.tasa_libre_riesgo * 100).toFixed(1)}%`;
         tarjeta('Sharpe', 'sharpe', num),
         tarjeta('Caída máxima', 'max_dd', pct),
         tarjeta('Beta', 'beta', num),
-        { etiqueta: 'Corr. con el mercado', valor: num(e.corr_mercado), nota: 'referencia equiponderada' },
+        { etiqueta: 'Corr. con el mercado', valor: num(e.corr_mercado), nota: mercado.referencia.nombre },
       ]}
     />
   </Seccion>
