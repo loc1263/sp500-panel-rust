@@ -1,0 +1,13 @@
+[package]
+name = "sp500_precios"
+version = "0.1.0"
+edition = "2024"
+default-run = "sp500_precios"
+
+[dependencies]
+chrono = "0.4.45"
+csv = "1.4.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "gzip", "http2", "json", "rustls"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+toml = "1.2.3"
