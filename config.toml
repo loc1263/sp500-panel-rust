@@ -319,3 +319,5 @@ depende = ["precios", "sec"]
 # Un archivo por corrida: <carpeta>/<prefijo>_<AAAAMMDD_HHMMSS>[_parcial].log
 carpeta = "log"
 prefijo = "sp500"
+# Cantidad de logs que se conservan (los más antiguos se borran al iniciar una corrida). 0 = sin límite.
+conservar = 30

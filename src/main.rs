@@ -31,7 +31,7 @@ fn main() -> ExitCode {
 fn preparar() -> Resultado<(Arc<sp500::Config>, Opciones, Vec<String>)> {
     let (cfg, args) = cargar_config()?;
     let (etapas, opciones) = Opciones::desde_args(&args)?;
-    match registro::iniciar(&cfg.log.carpeta, &cfg.log.prefijo, opciones.parcial()) {
+    match registro::iniciar(&cfg.log.carpeta, &cfg.log.prefijo, opciones.parcial(), cfg.log.conservar) {
         Ok(ruta) => registro::info(
             "main",
             format!("sp500 {} · argumentos: [{}] · log: {}", env!("CARGO_PKG_VERSION"), args.join(" "), ruta.display()),

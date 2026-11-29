@@ -69,6 +69,7 @@ pub struct Sec {
 pub struct Log {
     pub carpeta: String,
     pub prefijo: String,
+    pub conservar: usize,
 }
 
 #[derive(Deserialize)]

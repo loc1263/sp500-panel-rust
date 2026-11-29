@@ -46,7 +46,7 @@ fn formatear(momento: &str, nivel: Nivel, etapa: &str, mensaje: &str) -> String 
 }
 
 // Crea `<carpeta>/<prefijo>_<AAAAMMDD_HHMMSS>[_parcial].log` y registra también los pánicos.
-pub fn iniciar(carpeta: &str, prefijo: &str, parcial: bool) -> Resultado<PathBuf> {
+pub fn iniciar(carpeta: &str, prefijo: &str, parcial: bool, conservar: usize) -> Resultado<PathBuf> {
     fs::create_dir_all(carpeta).map_err(|e| format!("no se pudo crear la carpeta {carpeta}: {e}"))?;
     let marca = Local::now().format("%Y%m%d_%H%M%S").to_string();
     let ruta = PathBuf::from(carpeta).join(nombre_archivo(prefijo, &marca, parcial));
@@ -55,12 +55,39 @@ pub fn iniciar(carpeta: &str, prefijo: &str, parcial: bool) -> Resultado<PathBuf
         .set(Registro { archivo: Mutex::new(archivo), ruta: ruta.clone() })
         .map_err(|_| "el registro ya estaba iniciado")?;
 
+    for borrado in depurar(carpeta, prefijo, conservar) {
+        info("log", format!("borrado por antigüedad: {borrado}"));
+    }
+
     let previo = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         error("panic", info);
         previo(info);
     }));
     Ok(ruta)
+}
+
+// De los nombres de log (`<prefijo>_<fecha>_<hora>[_parcial].log`), los que sobran para conservar los más recientes.
+// El orden alfabético es el cronológico porque la fecha va en el nombre.
+fn a_borrar(mut nombres: Vec<String>, prefijo: &str, conservar: usize) -> Vec<String> {
+    let inicio = format!("{prefijo}_");
+    nombres.retain(|n| n.starts_with(&inicio) && n.ends_with(".log"));
+    nombres.sort();
+    if conservar == 0 || nombres.len() <= conservar {
+        return Vec::new();
+    }
+    nombres.truncate(nombres.len() - conservar);
+    nombres
+}
+
+// Borra los logs más antiguos de la carpeta; devuelve los nombres borrados. Los fallos se ignoran: no deben detener la corrida.
+fn depurar(carpeta: &str, prefijo: &str, conservar: usize) -> Vec<String> {
+    let Ok(entradas) = fs::read_dir(carpeta) else { return Vec::new() };
+    let nombres: Vec<String> = entradas.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
+    a_borrar(nombres, prefijo, conservar)
+        .into_iter()
+        .filter(|n| fs::remove_file(PathBuf::from(carpeta).join(n)).is_ok())
+        .collect()
 }
 
 pub fn ruta() -> Option<PathBuf> {
@@ -104,6 +131,27 @@ mod tests {
         let l = formatear("2026-11-29 10:15:02.123", Nivel::Error, "sec", "falló AAPL");
         assert_eq!(l, "2026-11-29 10:15:02.123 ERROR [sec] falló AAPL\n");
         assert!(formatear("t", Nivel::Aviso, "x", "m").contains("WARN "));
+    }
+
+    #[test]
+    fn se_conservan_los_logs_mas_recientes() {
+        let nombres: Vec<String> = [
+            "sp500_20261129_101556.log",
+            "sp500_20261127_090000.log",
+            "sp500_20261128_120000_parcial.log",
+            "sp500_20261126_080000.log",
+            "otro_20200101_000000.log",
+            "sp500_notas.txt",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            a_borrar(nombres.clone(), "sp500", 2),
+            ["sp500_20261126_080000.log", "sp500_20261127_090000.log"]
+        );
+        assert!(a_borrar(nombres.clone(), "sp500", 4).is_empty());
+        assert!(a_borrar(nombres, "sp500", 0).is_empty());
     }
 
     #[test]
