@@ -3,7 +3,7 @@
 # Fecha: 2026-11-29
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +27,8 @@ class Datos:
     cierre: pd.DataFrame  # fechas x símbolos, Close (ajustado por splits)
     ajustado: pd.DataFrame  # fechas x símbolos, AdjClose (incluye dividendos)
     referencias: pd.DataFrame  # fechas x símbolos de referencia (índice, tasa), columna Close; puede estar vacío
+    carteras: pd.DataFrame | None = None  # posiciones de los 13F; None si no se descargaron
+    splits: pd.DataFrame = field(default_factory=pd.DataFrame)  # Symbol, Date, Numerator, Denominator
 
 
 def _ruta(cfg_pipeline: dict, seccion: str, clave: str) -> Path:
@@ -82,7 +84,16 @@ def cargar(cfg_pipeline: dict, cfg: dict) -> Datos:
         )
     else:
         referencias = pd.DataFrame()
-    return Datos(empresas, val, ind, cierre, ajustado, referencias)
+
+    ruta_carteras = _ruta(cfg_pipeline, "carteras", "salida")
+    carteras = (
+        pd.read_csv(ruta_carteras, dtype={"CIK": int}, keep_default_na=False, na_values=[""])
+        if ruta_carteras.exists()
+        else None
+    )
+    ruta_splits = _ruta(cfg_pipeline, "precios", "salida_splits")
+    splits = pd.read_csv(ruta_splits, parse_dates=["Date"]) if ruta_splits.exists() else pd.DataFrame()
+    return Datos(empresas, val, ind, cierre, ajustado, referencias, carteras, splits)
 
 
 def ultimo_periodo(ind: pd.DataFrame) -> pd.DataFrame:

@@ -38,8 +38,8 @@ const crudo = (v: unknown) => (typeof v === 'number' ? String(v) : v == null ? '
             const v = c.valor(fila);
             const texto = c.formato ? c.formato(v) : v == null ? '–' : String(v);
             return (
-              <td class={`${c.alinea ?? 'r'}${c.recortar ? ' nm' : ''}`} title={c.recortar ? texto : undefined} data-v={crudo(v)}>
-                {c.enlace ? <a href={c.enlace(fila)}>{texto}</a> : texto}
+              <td class={`${c.alinea ?? 'r'}${c.recortar ? ' nm' : ''}${c.clase ? ` ${c.clase(fila)}` : ''}`} title={c.recortar ? texto : undefined} data-v={crudo(v)}>
+                {c.enlace?.(fila) ? <a href={c.enlace(fila)}>{texto}</a> : texto}
               </td>
             );
           })}

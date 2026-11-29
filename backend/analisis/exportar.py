@@ -165,7 +165,7 @@ def mercado(datos: Datos, est: pd.DataFrame, fechas: pd.Index, cfg: dict) -> dic
 
 
 def construir(
-    datos: Datos, df: pd.DataFrame, est: pd.DataFrame, cfg: dict, fecha: str, progreso=None
+    datos: Datos, df: pd.DataFrame, est: pd.DataFrame, cfg: dict, fecha: str, progreso=None, extras: dict | None = None
 ) -> dict[str, object]:
     """Devuelve ruta relativa -> contenido JSON de todos los archivos del contrato."""
     fechas = datos.cierre.index
@@ -188,6 +188,7 @@ def construir(
         "fecha_datos": fecha,
         "empresas": len(empresas),
         "con_puntaje": int(df["Puntaje"].notna().sum()),
+        "tiene_carteras": bool(extras),
         "fechas": [f.strftime("%Y-%m-%d") for f in fechas],
         "sectores": sorted(df["Sector"].dropna().unique().tolist()),
         "parametros": {
@@ -205,13 +206,14 @@ def construir(
         },
     }
     salida["mercado.json"] = mercado(datos, est, fechas, cfg)
+    salida.update(extras or {})
     return salida
 
 
 def escribir(carpeta: Path, contenido: dict[str, object]) -> int:
     """Escribe el contrato en `carpeta`, reemplazando lo anterior. Devuelve la cantidad de archivos."""
-    for ruta in carpeta.glob("fichas/*.json"):
-        ruta.unlink()
+    for ruta in [*carpeta.glob("fichas/*.json"), *carpeta.glob("carteras/*.json"), carpeta / "carteras.json"]:
+        ruta.unlink(missing_ok=True)
     for relativa, obj in contenido.items():
         destino = carpeta / relativa
         destino.parent.mkdir(parents=True, exist_ok=True)

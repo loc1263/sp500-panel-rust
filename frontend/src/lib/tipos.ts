@@ -24,6 +24,7 @@ export interface Meta {
   fecha_datos: string;
   empresas: number;
   con_puntaje: number;
+  tiene_carteras: boolean;
   fechas: string[];
   sectores: string[];
   parametros: Parametros;
@@ -133,4 +134,103 @@ export interface Mercado {
   caida: N[];
   sectores: ResumenSector[];
   correlacion: { sectores: string[]; matriz: N[][] };
+}
+
+// ---- Carteras de gestores (formularios 13F)
+export type EstadoPosicion = 'nueva' | 'aumentada' | 'reducida' | 'igual';
+
+export interface GestorResumen {
+  id: string;
+  slug: string;
+  nombre: string;
+  persona: string;
+  cik: number;
+  ultimo_periodo: string;
+  presentado: string;
+  vigente: boolean;
+  valor_total: N;
+  n_posiciones: number;
+  concentracion_top10: N;
+  pct_sp500: N;
+  top: { ticker: string | null; emisor: string; peso: N }[];
+  n_nuevas: number;
+  n_vendidas: number;
+}
+
+export interface GestorEnEmisor {
+  slug: string;
+  nombre: string;
+  peso: N;
+  estado: EstadoPosicion | null;
+}
+
+export interface Consenso {
+  ticker: string | null;
+  emisor: string;
+  valor: N;
+  n_gestores: number;
+  gestores: GestorEnEmisor[];
+}
+
+export interface Movimiento {
+  ticker: string | null;
+  emisor: string;
+  nuevas: number;
+  aumentadas: number;
+  reducidas: number;
+  vendidas: number;
+}
+
+export interface GestorEnTicker {
+  slug: string;
+  nombre: string;
+  persona: string;
+  peso: N;
+  estado: EstadoPosicion | null;
+}
+
+export interface CarterasIndice {
+  gestores: GestorResumen[];
+  ultimo_periodo: string;
+  repetidas: Consenso[];
+  compras: Movimiento[];
+  ventas: Movimiento[];
+  por_ticker: Record<string, GestorEnTicker[]>;
+}
+
+export interface PosicionCartera {
+  ticker: string | null;
+  emisor: string;
+  clases: string;
+  valor: N;
+  acciones: N;
+  peso: N;
+  estado: EstadoPosicion | null;
+  variacion: N;
+}
+
+export interface PosicionVendida {
+  ticker: string | null;
+  emisor: string;
+  valor_anterior: N;
+}
+
+export interface PeriodoCartera {
+  periodo: string;
+  presentado: string;
+  valor_total: N;
+  n_posiciones: number;
+  n_opciones: number;
+  valor_sp500: N;
+  posiciones: PosicionCartera[];
+  vendidas: PosicionVendida[];
+}
+
+export interface Cartera {
+  id: string;
+  slug: string;
+  nombre: string;
+  persona: string;
+  vigente: boolean;
+  periodos: PeriodoCartera[];
 }

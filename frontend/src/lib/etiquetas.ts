@@ -40,4 +40,6 @@ export const AVISOS_ACCIONES: Record<string, string> = {
     'No hay dato de acciones en circulación (típico de empresas con varias clases de acciones): la capitalización se estima con el promedio ponderado de acciones diluidas del último trimestre, normalmente dentro de ±2 % del dato real.',
 };
 
+export const urlCartera = (slug: string) => `${base}/cartera/${encodeURIComponent(slug)}/`;
+
 export const urlFicha = (simbolo: string) => `${base}/empresa/${encodeURIComponent(simbolo)}/`;

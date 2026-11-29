@@ -112,3 +112,37 @@ metricas = [
   { columna = "FCFYield", mayor_es_mejor = true, no_aplica = ["Financials"] },
   { columna = "RendimientoAccionista", mayor_es_mejor = true },
 ]
+
+[carteras]
+# Variación de acciones (en %) dentro de la cual una posición se considera sin cambios.
+tolerancia_cambio = 0.01
+# Un gestor cuyo último 13F es más antiguo que esto (respecto del más reciente) no cuenta en el consenso.
+max_antiguedad_dias = 120
+consenso_top = 30
+# Ancho del campo con el nombre del emisor en el formulario 13F: los nombres más largos vienen cortados.
+ancho_nombre_13f = 30
+# Los emisores se emparejan con el S&P 500 por nombre: ambos lados se normalizan (sin puntuación, con las
+# abreviaturas de los 13F expandidas y sin los sufijos del final).
+sufijos = ["INC", "CORP", "CORPORATION", "CO", "COMPANY", "LTD", "LIMITED", "PLC", "PL", "LLC", "LP", "NV", "SA", "AG", "SE", "DEL", "NEW", "COM", "CL", "CLASS", "A", "B", "C", "ORD", "SHS", "TECHNOLOGIES", "TECHNOLOGY", "HOLDINGS", "HOLDING", "SOFTWARE", "FINANCIAL"]
+# Equivalencias manuales: nombre del 13F (se normaliza igual) -> símbolo del S&P 500.
+alias = {}
+
+[carteras.abreviaturas]
+AMER = "AMERICA"
+PETE = "PETROLEUM"
+FINL = "FINANCIAL"
+INTL = "INTERNATIONAL"
+HLDGS = "HOLDINGS"
+HLDNGS = "HOLDINGS"
+HLDG = "HOLDING"
+GRP = "GROUP"
+SVCS = "SERVICES"
+SYS = "SYSTEMS"
+MGMT = "MANAGEMENT"
+ENTMT = "ENTERTAINMENT"
+NATL = "NATIONAL"
+PPTYS = "PROPERTIES"
+HLTH = "HEALTH"
+PAC = "PACIFIC"
+MATLS = "MATERIALS"
+SOFTWAR = "SOFTWARE"

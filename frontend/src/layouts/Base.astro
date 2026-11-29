@@ -18,6 +18,7 @@ const enlaces: [string, string][] = [
   ['Screening', '/screening/'],
   ['Riesgo y retorno', '/riesgo/'],
   ['Empresas', '/empresas/'],
+  ...(meta.tiene_carteras ? [['Carteras', '/carteras/'] as [string, string]] : []),
 ];
 const actual = Astro.url.pathname;
 const activo = (ruta: string) => (ruta === '/' ? actual === url('/') : actual.startsWith(url(ruta)));

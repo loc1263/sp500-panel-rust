@@ -370,9 +370,87 @@ depende = []
 nombre = "indicadores"
 depende = ["precios", "sec"]
 
+[[pipeline.etapas]]
+nombre = "carteras"
+depende = ["precios", "sec"]
+
 [log]
 # Un archivo por corrida: <carpeta>/<prefijo>_<AAAAMMDD_HHMMSS>[_parcial].log
 carpeta = "log"
 prefijo = "sp500"
 # Cantidad de logs que se conservan (los más antiguos se borran al iniciar una corrida). 0 = sin límite.
 conservar = 30
+
+[carteras]
+# Posiciones de gestores conocidos según sus formularios 13F-HR (SEC EDGAR). Usa la identificación y el ritmo de [sec].
+# Corre después de `sec` para no sumar solicitudes a la SEC (el límite es por dirección IP).
+trimestres = 8
+hilos = 4
+# Algunos gestores siguen informando el valor en miles de dólares aunque la SEC pide dólares. Si el precio mediano
+# implícito (valor / acciones) de un 13F queda por debajo de este umbral, se entiende que el valor viene en miles.
+precio_minimo_mediano = 2.0
+# Marcadores: {cik} (10 dígitos en url_envio, sin ceros en las otras), {accession} (sin guiones), {archivo}
+url_envio = "https://data.sec.gov/submissions/CIK{cik}.json"
+url_indice = "https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/index.json"
+url_archivo = "https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/{archivo}"
+salida = "output/carteras.csv"
+
+[[carteras.gestores]]
+nombre = "Berkshire Hathaway"
+persona = "Warren Buffett"
+cik = 1067983
+
+[[carteras.gestores]]
+nombre = "Bridgewater Associates"
+persona = "Ray Dalio"
+cik = 1350694
+
+[[carteras.gestores]]
+nombre = "Pershing Square"
+persona = "Bill Ackman"
+cik = 1336528
+
+[[carteras.gestores]]
+nombre = "Scion Asset Management"
+persona = "Michael Burry"
+cik = 1649339
+
+[[carteras.gestores]]
+nombre = "Third Point"
+persona = "Daniel Loeb"
+cik = 1040273
+
+[[carteras.gestores]]
+nombre = "Appaloosa"
+persona = "David Tepper"
+cik = 1656456
+
+[[carteras.gestores]]
+nombre = "Duquesne Family Office"
+persona = "Stanley Druckenmiller"
+cik = 1536411
+
+[[carteras.gestores]]
+nombre = "Baupost Group"
+persona = "Seth Klarman"
+cik = 1061768
+
+[[carteras.gestores]]
+nombre = "Greenlight Capital"
+persona = "David Einhorn"
+cik = 1079114
+
+[[carteras.gestores]]
+nombre = "Himalaya Capital"
+persona = "Li Lu"
+cik = 1709323
+
+[[carteras.gestores]]
+nombre = "Dalal Street"
+persona = "Mohnish Pabrai"
+cik = 1549575
+
+[[carteras.gestores]]
+nombre = "Tiger Global"
+persona = "Chase Coleman"
+cik = 1167483

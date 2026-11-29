@@ -7,8 +7,8 @@ import Seccion from '../../components/Seccion.astro';
 import Tarjetas from '../../components/Tarjetas.astro';
 import Tabla from '../../components/Tabla.astro';
 import Grafico from '../../components/Grafico.astro';
-import { empresas, ficha as cargarFicha, mediana, mercado, meta } from '../../lib/datos';
-import { columnasComparables } from '../../lib/columnas';
+import { carteras, empresas, ficha as cargarFicha, mediana, mercado, meta } from '../../lib/datos';
+import { columnasComparables, columnasGestoresEnEmpresa } from '../../lib/columnas';
 import { AVISOS_ACCIONES } from '../../lib/etiquetas';
 import { mult, num, pct, puntos, usd } from '../../lib/formato';
 import { flujo, margenes, perfilSector, precioCaida, resultadosTrimestre, solidez } from '../../lib/graficos';
@@ -36,6 +36,7 @@ const porCap = [...universo].sort((a, b) => (b.capitalizacion ?? -Infinity) - (a
 const comparables = porCap.slice(0, 10);
 if (!comparables.some((x) => x.simbolo === e.simbolo)) comparables.splice(9, 1, e);
 
+const gestores = [...(carteras?.por_ticker[e.simbolo] ?? [])].sort((a, b) => (b.peso ?? 0) - (a.peso ?? 0));
 const aviso = e.acciones ? AVISOS_ACCIONES[e.acciones] : undefined;
 const rango = e.rank_sector !== null ? `#${e.rank_sector} de ${e.empresas_sector} en su sector` : 'sin puntaje';
 const libre = `${(meta.parametros.tasa_libre_riesgo * 100).toFixed(2)}%`;
@@ -129,6 +130,15 @@ const libre = `${(meta.parametros.tasa_libre_riesgo * 100).toFixed(2)}%`;
         <Grafico spec={solidez(f.trimestres)} alto={380} />
       </Seccion>
     </>
+  )}
+
+  {gestores.length > 0 && (
+    <Seccion
+      titulo={`Gestores que la tienen (13F · ${gestores.length})`}
+      nota="Gestores conocidos que la tenían en su último 13F vigente, con su peso en la cartera reportada y el cambio frente al trimestre anterior."
+    >
+      <Tabla columnas={columnasGestoresEnEmpresa} filas={gestores} ordenable />
+    </Seccion>
   )}
 
   <Seccion

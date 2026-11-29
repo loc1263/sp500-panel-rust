@@ -25,8 +25,9 @@ SEC EDGAR ─────┘
 | `backend` · etapa `precios` | Precios diarios de 5 años, splits, sector de cada empresa, el índice S&P 500 y la tasa de las letras del Tesoro (Yahoo Finance) |
 | `backend` · etapa `sec` | Estados financieros de los 10-K y 10-Q (XBRL `companyfacts` de la SEC) |
 | `backend` · etapa `indicadores` | Trimestres, últimos 12 meses, márgenes, apalancamiento, capitalización y múltiplos |
+| `backend` · etapa `carteras` | Posiciones de 12 gestores conocidos (Buffett, Dalio, Ackman, Burry…) según sus formularios 13F de los últimos 8 trimestres |
 | `backend/analisis` | Screening de calidad y valor por sector, riesgo y retorno, y exportación a JSON |
-| `frontend` | Páginas de inicio, screening, riesgo y retorno, empresas y una ficha por empresa |
+| `frontend` | Páginas de inicio, screening, riesgo y retorno, empresas, carteras de gestores y una ficha por empresa y por gestor |
 
 ## Requisitos
 
@@ -94,6 +95,9 @@ compilar (un cambio incompatible falla el build con un mensaje claro).
   publicar el sitio abiertamente.
 - **Sesgo de supervivencia:** el universo son las empresas que hoy están en el índice.
 - **Fundamentales reexpresados:** se usa la última versión de cada cifra; no sirven para simular qué se sabía en cada fecha.
+- **Carteras (13F):** son una foto trimestral con hasta 45 días de retraso y solo incluyen acciones de EE. UU. (y algunas
+  ETF y opciones): sin posiciones cortas, efectivo ni activos no cotizados. Los gestores se configuran en
+  `backend/config.toml` (`[[carteras.gestores]]`). El enlace con las empresas del S&P 500 se hace por nombre.
 - **Capitalización:** sale de las acciones de la portada del informe, verificadas con el balance o con el promedio
   ponderado de acciones diluidas. Algunas empresas con varias clases de acciones quedan sin valoración.
 - Más detalle de los criterios de cálculo en `CLAUDE.md`.

@@ -4,8 +4,8 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Empresa, Ficha, Mercado, Meta } from './tipos';
-import { validarFicha, validarMeta } from './validar';
+import type { Cartera, CarterasIndice, Empresa, Ficha, Mercado, Meta } from './tipos';
+import { validarCartera, validarCarteras, validarFicha, validarMeta } from './validar';
 
 const VERSION_ESPERADA = 1;
 const carpeta = join(process.cwd(), 'src', 'data');
@@ -22,6 +22,16 @@ if (meta.version !== VERSION_ESPERADA) {
 export const empresas = leer<Empresa[]>('empresas.json');
 export const mercado = leer<Mercado>('mercado.json');
 validarMeta(meta, empresas, mercado);
+
+// Sección de carteras (13F): solo existe si el backend la exportó.
+export const carteras = meta.tiene_carteras ? leer<CarterasIndice>('carteras.json') : null;
+if (carteras) validarCarteras(carteras);
+
+export function cartera(id: string): Cartera {
+  const c = leer<Cartera>(`carteras/${id}.json`);
+  validarCartera(c);
+  return c;
+}
 
 export function ficha(simbolo: string): Ficha {
   const f = leer<Ficha>(`fichas/${simbolo}.json`);

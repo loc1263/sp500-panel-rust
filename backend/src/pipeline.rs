@@ -14,13 +14,14 @@ use crate::comun::informe::Informe;
 use crate::comun::opciones::Opciones;
 use crate::comun::{registro, tiempo};
 use crate::config::{Config, EtapaConfig};
-use crate::{Resultado, indicadores, precios, sec};
+use crate::{Resultado, carteras, indicadores, precios, sec};
 
 fn ejecutar_etapa(nombre: &str, cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Resultado<Informe> {
     match nombre {
         "precios" => precios::ejecutar(cfg, opciones, consola),
         "sec" => sec::ejecutar(cfg, opciones, consola),
         "indicadores" => indicadores::ejecutar(cfg, opciones, consola),
+        "carteras" => carteras::ejecutar(cfg, opciones, consola),
         otra => Err(format!("etapa desconocida: {otra}").into()),
     }
 }

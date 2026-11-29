@@ -24,6 +24,7 @@ pub struct Config {
     pub indicadores: Indicadores,
     pub pipeline: Pipeline,
     pub log: Log,
+    pub carteras: Carteras,
 }
 
 #[derive(Deserialize)]
@@ -67,6 +68,27 @@ pub struct Sec {
     pub espera_reintento_ms: u64,
     pub timeout_s: u64,
     pub salida: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Carteras {
+    pub trimestres: usize,
+    pub hilos: usize,
+    pub precio_minimo_mediano: f64,
+    pub url_envio: String,
+    pub url_indice: String,
+    pub url_archivo: String,
+    pub salida: String,
+    pub gestores: Vec<Gestor>,
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Gestor {
+    pub nombre: String,
+    pub persona: String,
+    pub cik: u64,
 }
 
 #[derive(Deserialize)]

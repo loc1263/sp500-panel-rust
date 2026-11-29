@@ -3,7 +3,7 @@
 // Fecha: 2026-11-29
 
 import { METRICAS } from './etiquetas';
-import type { Empresa, Ficha, Mercado, Trimestre } from './tipos';
+import type { Cartera, Empresa, Ficha, Mercado, PeriodoCartera, Trimestre } from './tipos';
 
 export interface Spec {
   data: Record<string, unknown>[];
@@ -215,3 +215,56 @@ export const flujo = (t: Trimestre[]) =>
 export const solidez = (t: Trimestre[]) =>
   lineas(t, [['deuda_neta_ebitda', 'Deuda neta / EBITDA'], ['razon_corriente', 'Razón corriente'], ['cobertura_intereses', 'Cobertura de intereses (tope 50x)']],
     { title: { text: 'Veces' } }, 50);
+
+// ---- Carteras de gestores (13F)
+const COLOR_ESTADO: Record<string, string> = { nueva: '#1a56c4', aumentada: '#2a9d8f', reducida: '#d1495b', igual: '#9db8e8' };
+
+export function topPosiciones(p: PeriodoCartera, n = 15): Spec {
+  const top = p.posiciones.slice(0, n);
+  return {
+    data: [{
+      type: 'bar', orientation: 'h',
+      x: top.map((x) => (x.peso ?? 0) * 100),
+      y: top.map((x) => x.ticker ?? (x.emisor.length > 28 ? `${x.emisor.slice(0, 27)}…` : x.emisor)),
+      marker: { color: top.map((x) => COLOR_ESTADO[x.estado ?? 'igual']) },
+      text: top.map((x) => `${((x.peso ?? 0) * 100).toFixed(1)}%`), textposition: 'outside', cliponaxis: false,
+      customdata: top.map((x) => [x.emisor, x.estado ?? 'sin dato']),
+      hovertemplate: '%{customdata[0]}<br>Peso %{x:.2f}% · %{customdata[1]}<extra></extra>',
+    }],
+    layout: {
+      xaxis: { title: { text: 'Peso en la cartera reportada (%)' }, rangemode: 'tozero' },
+      yaxis: { autorange: 'reversed' },
+      margin: { l: 10, r: 40, t: 20, b: 50 },
+    },
+  };
+}
+
+export function evolucionPesos(c: Cartera, n = 8): Spec {
+  const ultimo = c.periodos[c.periodos.length - 1];
+  const clave = (x: { ticker: string | null; emisor: string }) => x.ticker ?? x.emisor;
+  const mayores = ultimo.posiciones.slice(0, n);
+  return {
+    data: mayores.map((m) => ({
+      type: 'scatter', mode: 'lines+markers', name: m.ticker ?? m.emisor,
+      x: c.periodos.map((p) => p.periodo),
+      y: c.periodos.map((p) => (p.posiciones.find((x) => clave(x) === clave(m))?.peso ?? 0) * 100),
+      hovertemplate: `${m.emisor}<br>%{x}: %{y:.1f}%<extra></extra>`,
+    })),
+    layout: { yaxis: { title: { text: 'Peso (%)' }, rangemode: 'tozero' }, xaxis: { type: 'category' } },
+  };
+}
+
+export function historialCartera(c: Cartera): Spec {
+  const x = c.periodos.map((p) => p.periodo);
+  return {
+    data: [
+      { type: 'bar', name: 'Valor reportado (US$ mil millones)', x, y: c.periodos.map((p) => (p.valor_total ?? 0) / 1e9), marker: { color: '#9db8e8' }, yaxis: 'y' },
+      { type: 'scatter', mode: 'lines+markers', name: 'Posiciones', x, y: c.periodos.map((p) => p.n_posiciones), yaxis: 'y2', line: { color: '#f29d38' } },
+    ],
+    layout: {
+      xaxis: { type: 'category' },
+      yaxis: { title: { text: 'US$ mil millones' } },
+      yaxis2: { title: { text: 'Posiciones' }, overlaying: 'y', side: 'right', rangemode: 'tozero' },
+    },
+  };
+}

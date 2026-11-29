@@ -4,6 +4,7 @@
 
 use std::error::Error;
 
+pub mod carteras;
 pub mod comun;
 pub mod config;
 pub mod indicadores;

@@ -1,0 +1,56 @@
+---
+// Carteras de gestores conocidos según sus formularios 13F: resumen, consenso y movimientos del trimestre.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import Base from '../layouts/Base.astro';
+import Seccion from '../components/Seccion.astro';
+import Tabla from '../components/Tabla.astro';
+import { carteras } from '../lib/datos';
+import { columnasGestores, columnasMovimientos13f, columnasRepetidas } from '../lib/columnas';
+
+if (!carteras) throw new Error('La sección de carteras requiere carteras.json');
+const vigentes = carteras.gestores.filter((g) => g.vigente);
+const atrasados = carteras.gestores.filter((g) => !g.vigente);
+---
+
+<Base titulo="Carteras de gestores" subtitulo={`Formularios 13F · último trimestre reportado ${carteras.ultimo_periodo}`}>
+  <Seccion titulo="Qué es y cómo leerlo">
+    <p>
+      Los gestores institucionales con más de US$100 millones en acciones de EE. UU. informan a la SEC sus posiciones cada
+      trimestre (formulario 13F), hasta 45 días después del cierre. Aquí se muestran los de {carteras.gestores.length} gestores
+      conocidos, con los últimos 8 trimestres.
+    </p>
+    <div class="aviso">
+      <b>Limitaciones.</b> Es una foto trimestral con hasta 45 días de retraso: no se ve qué se compró o vendió dentro del
+      trimestre ni a qué precio. Incluye solo acciones de EE. UU. (y algunas ETF y opciones): no hay posiciones cortas,
+      efectivo, bonos ni empresas no cotizadas, por lo que no es la cartera completa (Berkshire, por ejemplo, tiene mucho más
+      en efectivo y en negocios propios). El enlace con las empresas del S&amp;P 500 se hace por nombre y puede fallar en
+      algunos casos. No es una recomendación de inversión.
+    </div>
+  </Seccion>
+
+  <Seccion titulo="Gestores" nota="Pulsa un nombre para ver su cartera. «En S&P 500» es el porcentaje del valor reportado que corresponde a empresas del índice.">
+    <Tabla columnas={columnasGestores} filas={carteras.gestores} ordenable descargable="carteras-gestores.csv" />
+    {atrasados.length > 0 && (
+      <p class="nota-seccion">
+        Con 13F atrasado (no cuentan en el consenso): {atrasados.map((g) => `${g.persona} (${g.ultimo_periodo})`).join(', ')}.
+        Puede que hayan dejado de presentarlo o que lo presenten con otra entidad.
+      </p>
+    )}
+  </Seccion>
+
+  <Seccion
+    titulo="Las más repetidas"
+    nota={`Empresas que tienen al menos dos de los ${vigentes.length} gestores con 13F vigente, ordenadas por cantidad de gestores y valor.`}
+  >
+    <Tabla columnas={columnasRepetidas} filas={carteras.repetidas} ordenable descargable="carteras-repetidas.csv" />
+  </Seccion>
+
+  <Seccion titulo="Compras del último trimestre" nota="Posiciones nuevas o aumentadas por la mayor cantidad de gestores (ajustadas por splits cuando la empresa es del S&P 500).">
+    <Tabla columnas={columnasMovimientos13f} filas={carteras.compras} ordenable />
+  </Seccion>
+
+  <Seccion titulo="Ventas del último trimestre" nota="Posiciones reducidas o vendidas por completo por la mayor cantidad de gestores.">
+    <Tabla columnas={columnasMovimientos13f} filas={carteras.ventas} ordenable />
+  </Seccion>
+</Base>

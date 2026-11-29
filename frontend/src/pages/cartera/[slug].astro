@@ -1,0 +1,84 @@
+---
+// Cartera de un gestor según sus 13F: posiciones, cambios del trimestre y evolución.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import Base from '../../layouts/Base.astro';
+import Seccion from '../../components/Seccion.astro';
+import Tarjetas from '../../components/Tarjetas.astro';
+import Tabla from '../../components/Tabla.astro';
+import Grafico from '../../components/Grafico.astro';
+import { cartera as cargarCartera, carteras } from '../../lib/datos';
+import { columnasPosiciones } from '../../lib/columnas';
+import { evolucionPesos, historialCartera, topPosiciones } from '../../lib/graficos';
+import { pct, usd } from '../../lib/formato';
+import type { GestorResumen, PosicionCartera } from '../../lib/tipos';
+
+export function getStaticPaths() {
+  return (carteras?.gestores ?? []).map((gestor) => ({ params: { slug: gestor.slug }, props: { gestor } }));
+}
+
+const { gestor } = Astro.props as { gestor: GestorResumen };
+const c = cargarCartera(gestor.id);
+const periodos = c.periodos;
+const actual = periodos[periodos.length - 1];
+const previo = periodos.length > 1 ? periodos[periodos.length - 2] : null;
+
+const MAX_FILAS = 60;
+const movimientos: PosicionCartera[] = [
+  ...actual.posiciones.filter((p) => p.estado === 'nueva' || p.estado === 'aumentada' || p.estado === 'reducida'),
+  ...actual.vendidas.map((v) => ({ ticker: v.ticker, emisor: v.emisor, clases: '', valor: v.valor_anterior, acciones: null, peso: null, estado: null, variacion: null }) as PosicionCartera),
+];
+const vendidasTexto = actual.vendidas.length;
+const pctSp500 = actual.valor_total ? (actual.valor_sp500 ?? 0) / actual.valor_total : null;
+const rotacion = previo ? actual.posiciones.filter((p) => p.estado === 'nueva').length : null;
+---
+
+<Base titulo={`${gestor.persona} · ${gestor.nombre}`} subtitulo={`13F al ${actual.periodo} (presentado el ${actual.presentado}) · CIK ${gestor.cik}`}>
+  {!c.vigente && (
+    <div class="aviso">
+      <b>13F atrasado.</b> Su último formulario es del {actual.periodo}; el resto de los gestores llega a {carteras?.ultimo_periodo}. Puede que
+      haya dejado de presentarlo o que lo presente con otra entidad, así que esta cartera puede estar desactualizada.
+    </div>
+  )}
+
+  <Seccion titulo="Resumen">
+    <Tarjetas
+      items={[
+        { etiqueta: 'Valor reportado', valor: usd(actual.valor_total), nota: 'solo lo que informa el 13F' },
+        { etiqueta: 'Posiciones', valor: String(actual.n_posiciones), nota: actual.n_opciones ? `y ${actual.n_opciones} opciones (no incluidas)` : 'acciones y similares' },
+        { etiqueta: 'Mayores 10', valor: pct(gestor.concentracion_top10, 0), nota: 'del valor reportado' },
+        { etiqueta: 'En el S&P 500', valor: pct(pctSp500, 0), nota: 'empresas del índice' },
+        { etiqueta: 'Nuevas', valor: rotacion === null ? '–' : String(rotacion), nota: 'frente al trimestre anterior' },
+        { etiqueta: 'Vendidas', valor: previo ? String(vendidasTexto) : '–', nota: 'salieron de la cartera' },
+      ]}
+    />
+  </Seccion>
+
+  <Seccion titulo="Mayores posiciones" nota="Peso sobre el valor reportado. Color: azul nueva, verde aumentada, rojo reducida, celeste sin cambio.">
+    <Grafico spec={topPosiciones(actual)} alto={Math.max(260, 60 + 26 * Math.min(15, actual.posiciones.length))} />
+  </Seccion>
+
+  <Seccion
+    titulo={`Posiciones al ${actual.periodo}`}
+    nota={`${actual.posiciones.length > MAX_FILAS ? `Se muestran las ${MAX_FILAS} mayores de ${actual.posiciones.length}. ` : ''}Los clics en una empresa del S&P 500 abren su ficha. «Cambio» compara las acciones con el trimestre anterior (con splits ajustados cuando se conocen).`}
+  >
+    <Tabla columnas={columnasPosiciones} filas={actual.posiciones.slice(0, MAX_FILAS)} ordenable descargable={`cartera-${gestor.slug}.csv`} />
+  </Seccion>
+
+  {previo && movimientos.length > 0 && (
+    <Seccion titulo={`Movimientos frente al ${previo.periodo}`} nota="Posiciones nuevas, aumentadas o reducidas, y las que salieron de la cartera (con su valor anterior).">
+      <Tabla columnas={columnasPosiciones} filas={movimientos.slice(0, 80)} ordenable />
+    </Seccion>
+  )}
+
+  {periodos.length > 1 && (
+    <>
+      <Seccion titulo="Evolución de las mayores posiciones" nota="Peso de las 8 mayores posiciones actuales en cada trimestre.">
+        <Grafico spec={evolucionPesos(c)} alto={380} />
+      </Seccion>
+      <Seccion titulo="Valor reportado y número de posiciones">
+        <Grafico spec={historialCartera(c)} alto={340} />
+      </Seccion>
+    </>
+  )}
+</Base>

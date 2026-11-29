@@ -8,9 +8,9 @@ import datetime as dt
 import sys
 from collections import Counter
 
+from . import carteras, exportar, registro, riesgo, screening
 from . import consola as cs
 from . import datos as dt_
-from . import exportar, registro, riesgo, screening
 
 PASOS = ["datos", "screening", "riesgo", "exportación"]
 # Alertas informativas: no dejan la empresa sin capitalización, así que no se registran como aviso.
@@ -61,9 +61,32 @@ def ejecutar(con: cs.Consola, cfg_pipeline: dict, cfg: dict) -> None:
         if len(mov):
             p.aviso(f"{len(mov)} acciones con movimientos diarios extremos")
 
+    extras = None
+    if datos.carteras is not None:
+        with con.paso("Carteras (13F)") as p:
+            gestores_cfg = cfg_pipeline["carteras"]["gestores"]
+            extras = carteras.construir(datos.carteras, datos.empresas, datos.splits, cfg, gestores_cfg, p.progreso)
+            resumen = extras["carteras.json"]["gestores"]
+            vigentes = sum(1 for g in resumen if g["vigente"])
+            p.detalle(
+                f"{len(resumen)} gestores · {vigentes} con 13F vigente · "
+                f"último trimestre {extras['carteras.json']['ultimo_periodo']}"
+            )
+            for g in resumen:
+                registro.info(
+                    "carteras: %s: %s posiciones, %.0f%% del valor en el S&P 500",
+                    g["nombre"],
+                    g["n_posiciones"],
+                    100 * (g["pct_sp500"] or 0),
+                )
+                if not g["vigente"]:
+                    p.aviso(f"{g['nombre']}: último 13F del {g['ultimo_periodo']} (no cuenta en el consenso)")
+    else:
+        registro.aviso("no hay output/carteras.csv: se omite la sección de carteras")
+
     with con.paso("Exportando JSON") as p:
         web = dt_.RAIZ / cfg["general"]["carpeta_web"]
-        n = exportar.escribir(web, exportar.construir(datos, df, est, cfg, fecha, p.progreso))
+        n = exportar.escribir(web, exportar.construir(datos, df, est, cfg, fecha, p.progreso, extras))
         p.detalle(f"{cs.miles(n)} archivos JSON → {web.relative_to(dt_.RAIZ).as_posix()}")
 
     if cfg["general"]["guardar_csv"]:

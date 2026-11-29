@@ -3,7 +3,7 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-11-29
 
-import type { Empresa, Ficha, Mercado, Meta, Trimestre } from './tipos';
+import type { Cartera, CarterasIndice, Empresa, Ficha, Mercado, Meta, Trimestre } from './tipos';
 
 type Tipo = 'texto' | 'texto?' | 'numero?' | 'lista';
 
@@ -64,6 +64,35 @@ export function validarFicha(f: Ficha, fechas: string[]): void {
   f.trimestres.forEach((t, i) => revisar(t as unknown as Record<string, unknown>, ESQUEMA_TRIMESTRE, `ficha ${f.simbolo}, trimestre ${i}`, errores));
   for (const p of f.perfil) {
     if (typeof p.percentil !== 'number' || (p.eje !== 'Calidad' && p.eje !== 'Valor')) errores.push(`ficha ${f.simbolo}: perfil inválido ${JSON.stringify(p)}`);
+  }
+  informar(errores);
+}
+
+export function validarCarteras(idx: CarterasIndice): void {
+  const errores: string[] = [];
+  const slugs = new Set<string>();
+  for (const g of idx.gestores) {
+    if (slugs.has(g.slug)) errores.push(`carteras: slug repetido «${g.slug}»`);
+    slugs.add(g.slug);
+    if (!g.slug || !g.nombre || typeof g.vigente !== 'boolean') errores.push(`carteras: gestor incompleto ${JSON.stringify(g.id)}`);
+  }
+  for (const r of idx.repetidas) {
+    if (r.n_gestores !== r.gestores.length) errores.push(`carteras: «${r.emisor}» dice ${r.n_gestores} gestores y lista ${r.gestores.length}`);
+    for (const g of r.gestores) if (!slugs.has(g.slug)) errores.push(`carteras: «${r.emisor}» cita al gestor desconocido «${g.slug}»`);
+  }
+  for (const [ticker, gs] of Object.entries(idx.por_ticker)) {
+    for (const g of gs) if (!slugs.has(g.slug)) errores.push(`carteras: ${ticker} cita al gestor desconocido «${g.slug}»`);
+  }
+  informar(errores);
+}
+
+export function validarCartera(c: Cartera): void {
+  const errores: string[] = [];
+  if (c.periodos.length === 0) errores.push(`cartera ${c.slug}: sin períodos`);
+  for (const p of c.periodos) {
+    const suma = p.posiciones.reduce((s, x) => s + (x.peso ?? 0), 0);
+    if (p.posiciones.length > 0 && Math.abs(suma - 1) > 0.001) errores.push(`cartera ${c.slug} ${p.periodo}: los pesos suman ${suma.toFixed(4)}`);
+    if (p.posiciones.length !== p.n_posiciones) errores.push(`cartera ${c.slug} ${p.periodo}: n_posiciones no coincide con la lista`);
   }
   informar(errores);
 }
