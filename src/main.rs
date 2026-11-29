@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use sp500_precios::comun::opciones::Opciones;
-use sp500_precios::{cargar_config, pipeline, Resultado};
+use sp500::comun::opciones::Opciones;
+use sp500::{cargar_config, pipeline, Resultado};
 
 // Sin argumentos corre todo el pipeline; con nombres de etapa (precios, sec, indicadores) solo esas.
 fn main() -> Resultado<()> {

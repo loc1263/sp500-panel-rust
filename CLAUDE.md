@@ -1,13 +1,17 @@
-# Proyecto sp500_precios
+# Proyecto sp500
 
-Programas en Rust que descargan datos del S&P 500 para análisis:
+Pipeline en Rust que descarga y calcula datos del S&P 500 para análisis. Un solo binario (`sp500`) con tres etapas:
 
-- `src/main.rs` (`sp500_precios`): precios diarios de 5 años desde Yahoo Finance → `sp500_precios_5y.csv`.
-- `src/bin/sec_edgar.rs` (`sec_edgar`): datos XBRL (`companyfacts`) de los 10-K y 10-Q desde SEC EDGAR → `sec_companyfacts.csv`.
-  También genera `sec_fundamentales.csv`: tabla ancha (una fila por empresa y período, una columna por métrica) para analizar fundamentales. Las métricas, sus conceptos XBRL y los períodos se definen en `config.toml` (`[fundamentales]`).
-  El programa de precios también guarda los splits en `sp500_splits.csv`.
-- `src/bin/indicadores.rs` (`indicadores`): calcula, sin descargar nada, `sp500_indicadores.csv` (trimestrales, TTM, márgenes, retornos, apalancamiento, crecimiento por empresa y trimestre fiscal) y `sp500_valoracion.csv` (una fila por empresa: capitalización, múltiplos y estadísticas de precio) a partir de los demás CSV. Orden de ejecución: precios y `sec_edgar` primero.
-- `src/lib.rs`: configuración, lista de símbolos y tipo `Resultado` compartidos.
+- `precios` (`src/precios.rs`): precios diarios de 5 años y splits desde Yahoo Finance → `sp500_precios_5y.csv`, `sp500_splits.csv`.
+- `sec` (`src/sec/`): datos XBRL (`companyfacts`) de los 10-K y 10-Q desde SEC EDGAR → `sec_companyfacts.csv` (formato largo) y `sec_fundamentales.csv` (tabla ancha: una fila por empresa y período, una columna por métrica; las métricas, sus conceptos XBRL y los períodos se definen en `[fundamentales]` de `config.toml`).
+- `indicadores` (`src/indicadores/`): calcula, sin descargar nada, `sp500_indicadores.csv` (trimestrales, TTM, márgenes, retornos, apalancamiento, crecimiento por empresa y trimestre fiscal) y `sp500_valoracion.csv` (una fila por empresa: capitalización, múltiplos y estadísticas de precio). Depende de `precios` y `sec`.
+
+Estructura:
+
+- `src/main.rs`: orquestador; lee argumentos y llama a `pipeline::correr`.
+- `src/pipeline.rs`: ordena las etapas por dependencias (`[pipeline]` en `config.toml`), corre en paralelo las independientes y detiene el pipeline si una etapa supera `max_fallidos`.
+- `src/config.rs`, `src/simbolos.rs`: configuración y lista de símbolos.
+- `src/comun/`: cliente HTTP con ritmo y reintentos (`http`), escritura atómica (`salida`), opciones de línea de comandos, informe de etapa y formato de tiempo.
 - `config.toml`: todos los parámetros del proyecto.
 
 ## Prioridades
@@ -39,12 +43,13 @@ Este proyecto debe priorizar, en este orden de importancia cuando haya conflicto
 
 ## Convenciones
 
-- **Sin valores en duro:** URLs, hilos, reintentos, esperas, rutas, rangos y formatos van en `config.toml`. Una clave nueva se agrega en `src/lib.rs` y en `config.toml` a la vez; la configuración rechaza claves desconocidas.
-- `--config otra.toml` usa otro archivo; las opciones de línea de comandos de `sec_edgar` (`--anios`, `--limite`, `--simbolos`, `--salida`) sobrescriben la configuración.
+- **Sin valores en duro:** URLs, hilos, reintentos, esperas, rutas, rangos y formatos van en `config.toml`. Una clave nueva se agrega en `src/config.rs` y en `config.toml` a la vez; la configuración rechaza claves desconocidas.
+- `--config otra.toml` usa otro archivo; `--simbolos A,B`, `--limite N` y `--anios N` sobrescriben la configuración en todas las etapas. **Con `--simbolos` o `--limite` los CSV de salida se sobrescriben con el subconjunto**: para pruebas usar un `--config` con otras rutas de salida.
 - No enviar el `user_agent` de la SEC (nombre y correo) a servicios que no sean sec.gov.
 - Código y comentarios en español, con el encabezado de autor y fecha de los archivos nuevos; comentarios breves, solo el porqué.
-- Ejecutar: `cargo run --release` (precios) y `cargo run --release --bin sec_edgar` (SEC). En Windows no se puede recompilar un `.exe` mientras corre: usar otra carpeta con `--target-dir` si hace falta.
-- Los CSV de salida y `target/` son regenerables; no son parte del código.
+- Ejecutar: `cargo run --release` (todo el pipeline) o `cargo run --release -- precios sec` (solo esas etapas; las dependencias no elegidas se dan por cumplidas). Pruebas: `cargo test --release`. En Windows no se puede recompilar un `.exe` mientras corre: usar otra carpeta con `--target-dir` si hace falta.
+- Cada etapa expone `ejecutar(cfg, opciones) -> Resultado<Informe>`; una etapa nueva se registra en `src/pipeline.rs` y en `[[pipeline.etapas]]`. La lógica pura (cálculos, filtros) va en funciones con pruebas junto al código.
+- Los CSV de salida y `target/` son regenerables; no son parte del código. Todos los CSV se escriben de forma atómica (`comun::salida::Atomico`): el archivo anterior se conserva si la etapa falla.
 
 ## Notas de los datos
 

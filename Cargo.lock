@@ -1220,7 +1220,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sp500_precios"
+name = "sp500"
 version = "0.1.0"
 dependencies = [
  "chrono",
