@@ -1,6 +1,14 @@
-/target
+# Backend (Rust + Python)
+/backend/target/
+/backend/output/
+/backend/log/
+/backend/config.local.toml
 *.csv
 *.part
-/log/
-/output/
 __pycache__/
+
+# Frontend (Astro)
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.astro/
+/frontend/src/data/

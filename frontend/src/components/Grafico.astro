@@ -1,0 +1,61 @@
+---
+// Gráfico interactivo de Plotly. Se dibuja en el navegador cuando entra en pantalla.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import type { Spec } from '../lib/graficos';
+
+interface Props {
+  spec: Spec;
+  alto?: number;
+}
+const { spec, alto = 420 } = Astro.props;
+// "<" escapado para que ningún texto de los datos pueda cerrar la etiqueta <script>.
+const json = JSON.stringify(spec).replace(/</g, '\\u003c');
+---
+
+<div class="grafico" style={`height:${alto}px`}></div>
+<script type="application/json" class="spec-grafico" is:inline set:html={json} />
+
+<script>
+  import Plotly from 'plotly.js-dist-min';
+
+  type Objeto = Record<string, unknown>;
+  const base: Objeto = {
+    font: { family: 'Segoe UI, system-ui, sans-serif', size: 12, color: '#1f2933' },
+    margin: { l: 60, r: 20, t: 30, b: 50 },
+    legend: { orientation: 'h', y: -0.2 },
+    paper_bgcolor: '#ffffff',
+    plot_bgcolor: '#ffffff',
+    hovermode: 'closest',
+  };
+  const ejes: Objeto = { gridcolor: '#eef0f3', zerolinecolor: '#dde3ea', automargin: true };
+
+  // Mezcla recursiva: lo que define cada gráfico prevalece sobre la base.
+  const esObjeto = (x: unknown): x is Objeto => typeof x === 'object' && x !== null && !Array.isArray(x);
+  function mezclar(a: Objeto, b: Objeto): Objeto {
+    const r: Objeto = { ...a };
+    for (const [k, v] of Object.entries(b)) r[k] = esObjeto(v) && esObjeto(r[k]) ? mezclar(r[k] as Objeto, v) : v;
+    return r;
+  }
+
+  function dibujar(el: HTMLElement) {
+    const spec = JSON.parse(el.nextElementSibling!.textContent!) as { data: unknown[]; layout: Objeto };
+    let layout = mezclar(base, spec.layout);
+    for (const clave of Object.keys(layout).filter((k) => /^[xy]axis\d*$/.test(k))) layout[clave] = mezclar(ejes, layout[clave] as Objeto);
+    for (const clave of ['xaxis', 'yaxis']) if (!(clave in layout)) layout[clave] = { ...ejes };
+    Plotly.newPlot(el, spec.data, layout, { displaylogo: false, responsive: true });
+  }
+
+  const observador = new IntersectionObserver(
+    (entradas) => {
+      for (const e of entradas) {
+        if (e.isIntersecting) {
+          observador.unobserve(e.target);
+          dibujar(e.target as HTMLElement);
+        }
+      }
+    },
+    { rootMargin: '300px' },
+  );
+  document.querySelectorAll<HTMLElement>('.grafico').forEach((el) => observador.observe(el));
+</script>

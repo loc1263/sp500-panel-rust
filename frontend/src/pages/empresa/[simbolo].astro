@@ -1,0 +1,140 @@
+---
+// Ficha de una empresa: valoración, calidad, precio, riesgo, fundamentales y comparables.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import Base from '../../layouts/Base.astro';
+import Seccion from '../../components/Seccion.astro';
+import Tarjetas from '../../components/Tarjetas.astro';
+import Tabla from '../../components/Tabla.astro';
+import Grafico from '../../components/Grafico.astro';
+import { empresas, ficha as cargarFicha, mediana, meta } from '../../lib/datos';
+import { columnasComparables } from '../../lib/columnas';
+import { AVISOS_ACCIONES } from '../../lib/etiquetas';
+import { mult, num, pct, puntos, usd } from '../../lib/formato';
+import { flujo, margenes, perfilSector, precioCaida, resultadosTrimestre, solidez } from '../../lib/graficos';
+import type { CampoNumerico, Empresa } from '../../lib/tipos';
+
+export function getStaticPaths() {
+  return empresas.map((empresa) => ({ params: { simbolo: empresa.simbolo }, props: { empresa } }));
+}
+
+const { empresa: e } = Astro.props as { empresa: Empresa };
+const f = cargarFicha(e.simbolo);
+const delSector = empresas.filter((x) => x.sector === e.sector);
+
+const mediaSector = (campo: CampoNumerico) => mediana(delSector.map((x) => x[campo] as number | null));
+const tarjeta = (etiqueta: string, campo: CampoNumerico, formato: (v: number | null) => string) => ({
+  etiqueta,
+  valor: formato(e[campo] as number | null),
+  nota: `sector: ${formato(mediaSector(campo))}`,
+});
+
+// Comparables: misma subindustria (o el sector si hay pocas), por capitalización; la empresa siempre aparece.
+const mismos = delSector.filter((x) => x.subindustria === e.subindustria);
+const universo = mismos.length < 6 ? delSector : mismos;
+const porCap = [...universo].sort((a, b) => (b.capitalizacion ?? -Infinity) - (a.capitalizacion ?? -Infinity));
+const comparables = porCap.slice(0, 10);
+if (!comparables.some((x) => x.simbolo === e.simbolo)) comparables.splice(9, 1, e);
+
+const aviso = e.acciones ? AVISOS_ACCIONES[e.acciones] : undefined;
+const rango = e.rank_sector !== null ? `#${e.rank_sector} de ${e.empresas_sector} en su sector` : 'sin puntaje';
+const libre = `${(meta.parametros.tasa_libre_riesgo * 100).toFixed(1)}%`;
+---
+
+<Base titulo={`${e.simbolo} · ${e.nombre}`} subtitulo={`${e.sector} · ${e.subindustria} · datos al ${meta.fecha_datos}`}>
+  {aviso && <div class="aviso"><b>Datos a tener en cuenta.</b> {aviso}</div>}
+  {e.alertas.length > 0 && <div class="aviso"><b>Revisar.</b> {e.alertas.join(' · ')}.</div>}
+
+  <Seccion titulo="Resumen">
+    <Tarjetas
+      items={[
+        { etiqueta: 'Precio', valor: num(e.precio), nota: e.fecha_precio ? `al ${e.fecha_precio}` : '' },
+        { etiqueta: 'Capitalización', valor: usd(e.capitalizacion), nota: `acciones: ${(e.acciones ?? '–').replace('_', ' ')}` },
+        { etiqueta: 'Puntaje', valor: puntos(e.puntaje), nota: rango },
+        { etiqueta: 'Calidad', valor: puntos(e.calidad), nota: '0–100 frente al sector' },
+        { etiqueta: 'Valor', valor: puntos(e.valor), nota: '0–100 frente al sector' },
+        { etiqueta: 'Último período', valor: e.ultimo_periodo ?? '–', nota: 'fundamentales' },
+      ]}
+    />
+  </Seccion>
+
+  <Seccion titulo="Valoración" nota="Debajo de cada valor, la mediana del sector. El rendimiento al accionista suma dividendos y recompras.">
+    <Tarjetas
+      items={[
+        tarjeta('P/E', 'pe', mult),
+        tarjeta('EV/EBITDA', 'ev_ebitda', mult),
+        tarjeta('P/S', 'ps', mult),
+        tarjeta('P/B', 'pb', mult),
+        tarjeta('FCF yield', 'fcf_yield', pct),
+        tarjeta('Rend. al accionista', 'rend_accionista', pct),
+      ]}
+    />
+  </Seccion>
+
+  <Seccion titulo="Calidad del negocio">
+    <Tarjetas
+      items={[
+        tarjeta('ROE', 'roe', pct),
+        tarjeta('ROA', 'roa', pct),
+        tarjeta('Margen operativo', 'margen_operativo', pct),
+        tarjeta('Margen FCF', 'margen_fcf', pct),
+        tarjeta('Deuda neta / EBITDA', 'deuda_neta_ebitda', mult),
+        tarjeta('Cobertura de intereses', 'cobertura_intereses', mult),
+        tarjeta('Crec. ingresos (12 m)', 'crec_ingresos', pct),
+        tarjeta('Crec. utilidad op. (12 m)', 'crec_utilidad_op', pct),
+      ]}
+    />
+  </Seccion>
+
+  {f.perfil.length > 0 && (
+    <Seccion titulo="Perfil frente al sector">
+      <Grafico spec={perfilSector(f)} alto={120 + 26 * f.perfil.length} />
+    </Seccion>
+  )}
+
+  <Seccion titulo="Precio y caídas (5 años)">
+    <Grafico spec={precioCaida(f, meta.fechas, 200)} alto={520} />
+  </Seccion>
+
+  <Seccion
+    titulo="Riesgo y retorno"
+    nota={`Precio ajustado por dividendos y splits; tasa libre de riesgo ${libre}. Sin sesiones suficientes (menos de un año) las métricas anuales no se calculan.`}
+  >
+    <Tarjetas
+      items={[
+        tarjeta('Retorno 1 año', 'retorno_1a', pct),
+        tarjeta('Retorno 3 años', 'retorno_3a', pct),
+        tarjeta('CAGR', 'cagr', pct),
+        tarjeta('Volatilidad anual', 'vol', pct),
+        tarjeta('Sharpe', 'sharpe', num),
+        tarjeta('Caída máxima', 'max_dd', pct),
+        tarjeta('Beta', 'beta', num),
+        { etiqueta: 'Corr. con el mercado', valor: num(e.corr_mercado), nota: 'referencia equiponderada' },
+      ]}
+    />
+  </Seccion>
+
+  {f.trimestres.length > 0 && (
+    <>
+      <Seccion titulo="Ingresos y utilidad por trimestre">
+        <Grafico spec={resultadosTrimestre(f.trimestres)} alto={380} />
+      </Seccion>
+      <Seccion titulo="Márgenes (últimos 12 meses)">
+        <Grafico spec={margenes(f.trimestres)} alto={380} />
+      </Seccion>
+      <Seccion titulo="Utilidad, EBITDA y flujo de caja libre (últimos 12 meses)">
+        <Grafico spec={flujo(f.trimestres)} alto={380} />
+      </Seccion>
+      <Seccion titulo="Solidez financiera" nota="Deuda neta considera solo la deuda de largo plazo no corriente.">
+        <Grafico spec={solidez(f.trimestres)} alto={380} />
+      </Seccion>
+    </>
+  )}
+
+  <Seccion
+    titulo={`Comparables · ${e.subindustria}`}
+    nota="Misma subindustria (o sector si hay pocas empresas), ordenadas por capitalización."
+  >
+    <Tabla columnas={columnasComparables} filas={comparables} ordenable />
+  </Seccion>
+</Base>

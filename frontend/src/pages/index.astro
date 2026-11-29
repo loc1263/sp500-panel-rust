@@ -1,0 +1,51 @@
+---
+// Portada: resumen de los datos y accesos a los análisis.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import Base from '../layouts/Base.astro';
+import Seccion from '../components/Seccion.astro';
+import Tarjetas from '../components/Tarjetas.astro';
+import Tabla from '../components/Tabla.astro';
+import { empresas, meta } from '../lib/datos';
+import { columnasScreening } from '../lib/columnas';
+import { url } from '../lib/url';
+
+const top = empresas
+  .filter((e) => e.puntaje !== null)
+  .sort((a, b) => (b.puntaje as number) - (a.puntaje as number))
+  .slice(0, 10);
+---
+
+<Base titulo="S&P 500 · Panel de datos" subtitulo={`Datos al ${meta.fecha_datos}`}>
+  <Seccion titulo="Resumen">
+    <Tarjetas
+      items={[
+        { etiqueta: 'Empresas', valor: String(meta.empresas), nota: 'del índice, con datos completos' },
+        { etiqueta: 'Con puntaje', valor: String(meta.con_puntaje), nota: 'calidad y valor calculables' },
+        { etiqueta: 'Sectores', valor: String(meta.sectores.length), nota: 'clasificación GICS' },
+        { etiqueta: 'Sesiones', valor: String(meta.fechas.length), nota: `${meta.fechas[0]} a ${meta.fecha_datos}` },
+      ]}
+    />
+  </Seccion>
+
+  <Seccion titulo="Análisis">
+    <div class="accesos">
+      <a class="acceso" href={url('/screening/')}>
+        <strong>Screening · Calidad y valor</strong>
+        <span>Ranking de las empresas por calidad del negocio y valoración, dentro de su sector.</span>
+      </a>
+      <a class="acceso" href={url('/riesgo/')}>
+        <strong>Riesgo y retorno</strong>
+        <span>Retorno, volatilidad, Sharpe, caídas y correlaciones entre sectores.</span>
+      </a>
+      <a class="acceso" href={url('/empresas/')}>
+        <strong>Empresas</strong>
+        <span>Todas las empresas con su ficha: valoración, calidad, precio y fundamentales.</span>
+      </a>
+    </div>
+  </Seccion>
+
+  <Seccion titulo="Mejor puntaje" nota="Las 10 empresas con mejor combinación de calidad y valor frente a su sector.">
+    <Tabla columnas={columnasScreening} filas={top} />
+  </Seccion>
+</Base>

@@ -1,0 +1,49 @@
+---
+// Lista de todas las empresas, con búsqueda por texto y filtro por sector.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import Base from '../layouts/Base.astro';
+import Seccion from '../components/Seccion.astro';
+import Tabla from '../components/Tabla.astro';
+import { empresas, meta } from '../lib/datos';
+import { columnasEmpresas } from '../lib/columnas';
+
+const ordenadas = [...empresas].sort((a, b) => a.simbolo.localeCompare(b.simbolo));
+---
+
+<Base titulo="Empresas" subtitulo={`${empresas.length} empresas del S&P 500 · pulsa un símbolo para abrir su ficha`}>
+  <Seccion titulo="Buscar">
+    <div class="filtros">
+      <input id="buscar" type="search" placeholder="Símbolo o nombre…" autocomplete="off" />
+      <select id="sector">
+        <option value="">Todos los sectores</option>
+        {meta.sectores.map((s) => <option value={s}>{s}</option>)}
+      </select>
+      <span id="cuenta" class="nota-seccion"></span>
+    </div>
+    <Tabla id="tabla-empresas" columnas={columnasEmpresas} filas={ordenadas} ordenable />
+  </Seccion>
+</Base>
+
+<script>
+  const tabla = document.getElementById('tabla-empresas') as HTMLTableElement;
+  const entrada = document.getElementById('buscar') as HTMLInputElement;
+  const sector = document.getElementById('sector') as HTMLSelectElement;
+  const cuenta = document.getElementById('cuenta')!;
+
+  function filtrar() {
+    const texto = entrada.value.trim().toLowerCase();
+    let visibles = 0;
+    for (const fila of Array.from(tabla.tBodies[0].rows)) {
+      const coincide =
+        (texto === '' || fila.cells[0].textContent!.toLowerCase().includes(texto) || fila.cells[1].textContent!.toLowerCase().includes(texto)) &&
+        (sector.value === '' || fila.cells[2].textContent === sector.value);
+      fila.hidden = !coincide;
+      if (coincide) visibles++;
+    }
+    cuenta.textContent = `${visibles} empresas`;
+  }
+  entrada.addEventListener('input', filtrar);
+  sector.addEventListener('change', filtrar);
+  filtrar();
+</script>

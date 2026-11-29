@@ -1,0 +1,76 @@
+/* Estilos globales del sitio. Autor: Luis Oyanader C + Claude · Fecha: 2026-11-29 */
+:root {
+  --fg: #1f2933;
+  --sub: #5f6c7b;
+  --borde: #dde3ea;
+  --fondo: #f5f7fa;
+  --acento: #1f6feb;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--fg);
+  font: 14px/1.5 'Segoe UI', system-ui, sans-serif;
+}
+a { color: var(--acento); text-decoration: none; }
+a:hover { text-decoration: underline; }
+main { max-width: 1400px; margin: 0 auto; padding: 24px 16px 48px; }
+
+.nav { background: #fff; border-bottom: 1px solid var(--borde); }
+.nav .dentro { max-width: 1400px; margin: 0 auto; padding: 0 16px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.nav .marca { font-weight: 700; margin-right: 16px; color: var(--fg); padding: 12px 0; }
+.nav a.enlace { padding: 12px 10px; color: var(--sub); border-bottom: 2px solid transparent; }
+.nav a.enlace:hover { color: var(--fg); text-decoration: none; }
+.nav a.enlace.activo { color: var(--fg); border-bottom-color: var(--acento); font-weight: 600; }
+
+header.titulo h1 { margin: 0 0 4px; font-size: 26px; }
+header.titulo .sub { color: var(--sub); margin: 0 0 20px; }
+
+section {
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin: 16px 0;
+}
+section h2 { margin: 0 0 8px; font-size: 17px; }
+.nota-seccion { color: var(--sub); margin: 0 0 12px; }
+
+.tabla { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th { background: #eef2f6; font-weight: 600; }
+td, th { padding: 6px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+.l { text-align: left; }
+.r { text-align: right; }
+.nm { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+tbody tr:hover { background: #f7f9fc; }
+table[data-ordenable] th { cursor: pointer; user-select: none; }
+table[data-ordenable] th[aria-sort='ascending']::after { content: ' ▲'; font-size: 10px; }
+table[data-ordenable] th[aria-sort='descending']::after { content: ' ▼'; font-size: 10px; }
+
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 8px 0; }
+.tarjeta { border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; }
+.tarjeta .et { color: var(--sub); font-size: 12px; }
+.tarjeta .val { font-size: 20px; font-weight: 600; }
+.tarjeta .nota { color: var(--sub); font-size: 12px; }
+
+.aviso { background: #fff8e1; border: 1px solid #f0d98a; border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+.grafico { width: 100%; }
+.pie { color: var(--sub); font-size: 12px; margin-top: 24px; }
+
+.accesos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.acceso { display: block; border: 1px solid var(--borde); border-radius: 8px; padding: 14px 16px; color: var(--fg); background: #fff; }
+.acceso:hover { border-color: var(--acento); text-decoration: none; }
+.acceso strong { display: block; font-size: 16px; margin-bottom: 4px; }
+.acceso span { color: var(--sub); }
+
+.filtros { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.filtros input, .filtros select { font: inherit; padding: 6px 10px; border: 1px solid var(--borde); border-radius: 6px; background: #fff; }
+.filtros input { min-width: 260px; }
+
+@media print {
+  body { background: #fff; }
+  section { break-inside: avoid; border-color: #ccc; }
+  .nav { display: none; }
+}

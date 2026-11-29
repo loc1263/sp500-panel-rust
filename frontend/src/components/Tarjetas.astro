@@ -1,0 +1,19 @@
+---
+// Fila de indicadores: etiqueta, valor y una nota (p. ej. la mediana del sector).
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+interface Props {
+  items: { etiqueta: string; valor: string; nota?: string }[];
+}
+const { items } = Astro.props;
+---
+
+<div class="tarjetas">
+  {items.map((i) => (
+    <div class="tarjeta">
+      <div class="et">{i.etiqueta}</div>
+      <div class="val">{i.valor}</div>
+      <div class="nota">{i.nota ?? ''}</div>
+    </div>
+  ))}
+</div>

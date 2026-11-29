@@ -1,0 +1,122 @@
+# Actualización diaria: corre el backend (pipeline de datos y análisis), compila el sitio estático de Astro
+# y lo publica en GitHub Pages.
+# Autor: Luis Oyanader C + Claude
+# Fecha: 2026-11-29
+
+name: Actualización diaria
+
+on:
+  schedule:
+    # Lunes a viernes a las 23:30 UTC, después del cierre del mercado de EE. UU.
+    - cron: '30 23 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Una sola publicación a la vez; si una corrida nueva empieza, la anterior termina antes.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  datos:
+    name: Backend · datos y análisis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/analisis/requirements.txt
+
+      - name: Instalar dependencias de Python
+        run: pip install -r analisis/requirements.txt
+
+      - name: Pruebas del backend
+        run: |
+          cargo test --release
+          python -m unittest discover -s analisis/tests -t .
+
+      - name: Pipeline de datos (precios, SEC e indicadores)
+        env:
+          # Contacto que exige la SEC en cada solicitud: «Nombre correo@dominio.com». Definir en Settings > Secrets.
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          if [ -z "$SEC_USER_AGENT" ]; then
+            echo "::error::Falta el secreto SEC_USER_AGENT (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          cargo run --release
+
+      - name: Exportar los datos para el sitio
+        run: python -m analisis exportar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: datos-web
+          path: backend/output/web
+          if-no-files-found: error
+
+      - name: Guardar el log de la corrida
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log
+          path: backend/log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  sitio:
+    name: Frontend · compilar y publicar
+    needs: datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: datos-web
+          path: backend/output/web
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Compilar el sitio
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io
+          SITE_BASE: /${{ github.event.repository.name }}
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+      - id: publicacion
+        uses: actions/deploy-pages@v4

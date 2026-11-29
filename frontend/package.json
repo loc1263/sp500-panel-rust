@@ -1,0 +1,22 @@
+{
+  "name": "sp500-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "datos": "node scripts/copiar-datos.mjs",
+    "dev": "npm run datos && astro dev",
+    "build": "npm run datos && astro check && astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "astro": "^7.4.13",
+    "plotly.js-dist-min": "^4.3.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3"
+  }
+}

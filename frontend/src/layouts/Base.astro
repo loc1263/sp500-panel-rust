@@ -1,0 +1,55 @@
+---
+// Estructura común de todas las páginas: navegación, título y pie con la fecha de los datos.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import '../styles/global.css';
+import { meta } from '../lib/datos';
+import { fechaHora } from '../lib/formato';
+import { url } from '../lib/url';
+
+interface Props {
+  titulo: string;
+  subtitulo?: string;
+}
+
+const { titulo, subtitulo } = Astro.props;
+const enlaces: [string, string][] = [
+  ['Inicio', '/'],
+  ['Screening', '/screening/'],
+  ['Riesgo y retorno', '/riesgo/'],
+  ['Empresas', '/empresas/'],
+];
+const actual = Astro.url.pathname;
+const activo = (ruta: string) => (ruta === '/' ? actual === url('/') : actual.startsWith(url(ruta)));
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Screening, riesgo y retorno y fichas de las empresas del S&P 500" />
+    <link rel="icon" type="image/svg+xml" href={url('/favicon.svg')} />
+    <title>{titulo} · S&P 500</title>
+  </head>
+  <body>
+    <nav class="nav">
+      <div class="dentro">
+        <a class="marca" href={url('/')}>S&P 500</a>
+        {enlaces.map(([texto, ruta]) => (
+          <a class={`enlace${activo(ruta) ? ' activo' : ''}`} href={url(ruta)}>{texto}</a>
+        ))}
+      </div>
+    </nav>
+    <main>
+      <header class="titulo">
+        <h1>{titulo}</h1>
+        {subtitulo && <p class="sub">{subtitulo}</p>}
+      </header>
+      <slot />
+      <p class="pie">
+        Datos al {meta.fecha_datos} · generado el {fechaHora(meta.generado)}. Herramienta de apoyo al análisis; no es una recomendación de inversión.
+      </p>
+    </main>
+  </body>
+</html>

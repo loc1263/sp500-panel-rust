@@ -1,0 +1,66 @@
+---
+// Tabla de datos; con `ordenable` se ordena al hacer clic en el encabezado (sin recargar la página).
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import type { Columna } from '../lib/columnas';
+
+interface Props {
+  columnas: Columna[];
+  filas: unknown[];
+  ordenable?: boolean;
+  id?: string;
+}
+const { columnas, filas, ordenable = false, id } = Astro.props;
+
+// Valor crudo para ordenar: los números se comparan como números y el texto sin distinguir mayúsculas.
+const crudo = (v: unknown) => (typeof v === 'number' ? String(v) : v == null ? '' : String(v).toLowerCase());
+---
+
+<div class="tabla">
+  <table id={id} data-ordenable={ordenable ? '' : undefined}>
+    <thead>
+      <tr>
+        {columnas.map((c) => <th class={c.alinea ?? 'r'}>{c.titulo}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {filas.map((fila) => (
+        <tr>
+          {columnas.map((c) => {
+            const v = c.valor(fila);
+            const texto = c.formato ? c.formato(v) : v == null ? '–' : String(v);
+            return (
+              <td class={`${c.alinea ?? 'r'}${c.recortar ? ' nm' : ''}`} title={c.recortar ? texto : undefined} data-v={crudo(v)}>
+                {c.enlace ? <a href={c.enlace(fila)}>{texto}</a> : texto}
+              </td>
+            );
+          })}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<script>
+  // Ordena por la columna pulsada; un segundo clic invierte el sentido. Los vacíos van siempre al final.
+  document.querySelectorAll<HTMLTableElement>('table[data-ordenable]').forEach((tabla) => {
+    const cuerpo = tabla.tBodies[0];
+    tabla.tHead!.querySelectorAll<HTMLTableCellElement>('th').forEach((th, col) => {
+      th.addEventListener('click', () => {
+        const descendente = th.getAttribute('aria-sort') === 'ascending';
+        tabla.querySelectorAll('th').forEach((o) => o.removeAttribute('aria-sort'));
+        th.setAttribute('aria-sort', descendente ? 'descending' : 'ascending');
+        const valor = (fila: HTMLTableRowElement) => fila.cells[col].dataset.v ?? '';
+        const filas = Array.from(cuerpo.rows);
+        filas.sort((a, b) => {
+          const x = valor(a), y = valor(b);
+          if (x === '' || y === '') return x === y ? 0 : x === '' ? 1 : -1;
+          const nx = Number(x), ny = Number(y);
+          const c = !Number.isNaN(nx) && !Number.isNaN(ny) ? nx - ny : x.localeCompare(y);
+          return descendente ? -c : c;
+        });
+        filas.forEach((f) => cuerpo.appendChild(f));
+      });
+    });
+  });
+</script>

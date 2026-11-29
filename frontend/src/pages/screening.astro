@@ -1,0 +1,58 @@
+---
+// Screening por calidad y valor: puntajes por percentil dentro del sector.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import Base from '../layouts/Base.astro';
+import Seccion from '../components/Seccion.astro';
+import Tabla from '../components/Tabla.astro';
+import Grafico from '../components/Grafico.astro';
+import { empresas, meta } from '../lib/datos';
+import { columnasScreening } from '../lib/columnas';
+import { dispersionCalidadValor } from '../lib/graficos';
+
+const p = meta.parametros;
+const conPuntaje = empresas
+  .filter((e) => e.puntaje !== null)
+  .sort((a, b) => (b.puntaje as number) - (a.puntaje as number));
+const sinPuntaje = empresas.filter((e) => e.puntaje === null);
+const porcentaje = (x: number) => `${Math.round(x * 100)}%`;
+---
+
+<Base titulo="Screening · Calidad y valor" subtitulo={`S&P 500 · datos al ${meta.fecha_datos}`}>
+  <Seccion titulo="Método">
+    <p>
+      Cada métrica se convierte en un percentil (0–100) <b>dentro del sector</b> de la empresa. <b>Calidad</b> promedia los
+      grupos: {p.grupos_calidad.join(', ')}. <b>Valor</b> promedia: {p.grupos_valor.join(', ')}. El puntaje es {porcentaje(p.peso_calidad)} calidad + {porcentaje(p.peso_valor)} valor. Las métricas que no tienen sentido para un
+      sector (p. ej. deuda neta/EBITDA en financieras) se omiten, y un múltiplo con pérdidas se trata como dato ausente.
+    </p>
+    <div class="aviso">
+      <b>Cómo leerlo.</b> Es una herramienta para priorizar qué estudiar, no una recomendación de compra. Las empresas sin
+      capitalización (varias clases de acciones o datos de acciones inconsistentes) no tienen valor ni puntaje. Los
+      fundamentales son los últimos reportados y reexpresados; el universo son las empresas actuales del índice. La columna
+      «Revisar» marca valores extremos que conviene comprobar antes de confiar en el puntaje.
+    </div>
+  </Seccion>
+
+  <Seccion titulo={`Calidad vs. valor (${conPuntaje.length} empresas con puntaje)`} nota="Arriba a la derecha: buen negocio y barato frente a su sector.">
+    <Grafico spec={dispersionCalidadValor(conPuntaje, meta.sectores)} alto={520} />
+  </Seccion>
+
+  <Seccion titulo={`Top ${p.top_general} global`}>
+    <Tabla columnas={columnasScreening} filas={conPuntaje.slice(0, p.top_general)} ordenable />
+  </Seccion>
+
+  {meta.sectores.map((sector) => {
+    const d = conPuntaje.filter((e) => e.sector === sector);
+    return d.length === 0 ? null : (
+      <Seccion titulo={`${sector} · top ${Math.min(p.top_por_sector, d.length)} de ${d[0].empresas_sector}`}>
+        <Tabla columnas={columnasScreening} filas={d.slice(0, p.top_por_sector)} ordenable />
+      </Seccion>
+    );
+  })}
+
+  {sinPuntaje.length > 0 && (
+    <Seccion titulo={`Sin puntaje (${sinPuntaje.length})`} nota="Faltan datos de valor o de calidad.">
+      <p>{sinPuntaje.map((e) => e.simbolo).join(', ')}</p>
+    </Seccion>
+  )}
+</Base>

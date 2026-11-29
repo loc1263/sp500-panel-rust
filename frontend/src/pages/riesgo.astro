@@ -1,0 +1,70 @@
+---
+// Riesgo y retorno de las acciones, por sector y frente a una referencia de mercado.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+import Base from '../layouts/Base.astro';
+import Seccion from '../components/Seccion.astro';
+import Tabla from '../components/Tabla.astro';
+import Grafico from '../components/Grafico.astro';
+import { empresas, mercado, meta } from '../lib/datos';
+import { columnasMovimientos, columnasRiesgo, columnasSector } from '../lib/columnas';
+import { correlacionSectores, dispersionRiesgo, mercadoIndice } from '../lib/graficos';
+
+const p = meta.parametros;
+const conSharpe = empresas.filter((e) => e.sharpe !== null);
+const mejores = [...conSharpe].sort((a, b) => (b.sharpe as number) - (a.sharpe as number)).slice(0, p.cantidad_extremos);
+const peores = [...conSharpe].sort((a, b) => (a.sharpe as number) - (b.sharpe as number)).slice(0, p.cantidad_extremos);
+const sectores = [...mercado.sectores].sort((a, b) => (b.sharpe ?? -Infinity) - (a.sharpe ?? -Infinity));
+const movimientos = empresas.filter((e) => (e.mov_extremos ?? 0) > 0).sort((a, b) => (b.mov_extremos ?? 0) - (a.mov_extremos ?? 0));
+const libre = `${(p.tasa_libre_riesgo * 100).toFixed(1)}%`;
+const umbral = `${Math.round(p.umbral_alerta_diaria * 100)}%`;
+---
+
+<Base titulo="Riesgo y retorno" subtitulo={`S&P 500 · ${empresas.length} acciones · datos al ${meta.fecha_datos}`}>
+  <Seccion titulo="Método">
+    <p>
+      Retorno y volatilidad se calculan con el precio ajustado por dividendos y splits (retornos diarios, {p.dias_bolsa_anio} sesiones por año). <b>CAGR</b>: retorno anualizado en la ventana disponible. <b>Sharpe</b> = (CAGR − tasa libre de riesgo)
+      / volatilidad, con tasa libre de riesgo {libre}. <b>Beta</b> y <b>correlación</b>: frente a una referencia de mercado
+      equiponderada formada por las acciones del universo. Las acciones con menos de {p.min_sesiones} sesiones no tienen
+      métricas anuales.
+    </p>
+    <div class="aviso">
+      <b>Sesgo de supervivencia.</b> El universo son las empresas que hoy están en el S&amp;P 500; las que salieron del índice
+      en estos años no están, por lo que los retornos históricos resultan más altos de lo que habría obtenido un inversor en
+      cada momento.
+    </div>
+  </Seccion>
+
+  <Seccion titulo="Riesgo vs. retorno" nota="Cada punto es una acción; el color indica el sector.">
+    <Grafico spec={dispersionRiesgo(empresas, meta.sectores)} alto={520} />
+  </Seccion>
+
+  <Seccion titulo="Mercado de referencia y caídas">
+    <Grafico spec={mercadoIndice(mercado, meta.fechas)} alto={460} />
+  </Seccion>
+
+  <Seccion titulo={`Mayor Sharpe (top ${p.cantidad_extremos})`}>
+    <Tabla columnas={columnasRiesgo} filas={mejores} ordenable />
+  </Seccion>
+
+  <Seccion titulo={`Menor Sharpe (últimas ${p.cantidad_extremos})`}>
+    <Tabla columnas={columnasRiesgo} filas={peores} ordenable />
+  </Seccion>
+
+  <Seccion titulo="Resumen por sector">
+    <Tabla columnas={columnasSector} filas={sectores} ordenable />
+  </Seccion>
+
+  <Seccion titulo="Correlación entre sectores" nota="Correlación de los retornos diarios de la cartera equiponderada de cada sector.">
+    <Grafico spec={correlacionSectores(mercado)} alto={520} />
+  </Seccion>
+
+  {movimientos.length > 0 && (
+    <Seccion
+      titulo={`Movimientos diarios extremos (${movimientos.length} acciones)`}
+      nota={`Días con un movimiento mayor a ${umbral}. Pueden ser reales (resultados, adquisiciones) o errores de datos; conviene revisarlos.`}
+    >
+      <Tabla columnas={columnasMovimientos} filas={movimientos.slice(0, 20)} />
+    </Seccion>
+  )}
+</Base>

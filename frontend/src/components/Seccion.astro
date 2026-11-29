@@ -1,0 +1,16 @@
+---
+// Tarjeta de contenido con título y nota opcional.
+// Autor: Luis Oyanader C + Claude
+// Fecha: 2026-11-29
+interface Props {
+  titulo: string;
+  nota?: string;
+}
+const { titulo, nota } = Astro.props;
+---
+
+<section>
+  <h2>{titulo}</h2>
+  {nota && <p class="nota-seccion">{nota}</p>}
+  <slot />
+</section>
