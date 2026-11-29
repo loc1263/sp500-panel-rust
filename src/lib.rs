@@ -13,6 +13,5 @@ pub mod sec;
 pub mod simbolos;
 
 pub use config::*;
-pub use simbolos::obtener_simbolos;
 
 pub type Resultado<T> = Result<T, Box<dyn Error + Send + Sync>>;

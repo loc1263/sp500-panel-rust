@@ -14,6 +14,16 @@ Estructura:
 - `src/comun/`: cliente HTTP con ritmo y reintentos (`http`), escritura atómica (`salida`), opciones de línea de comandos, informe de etapa, formato de tiempo, consola (`consola`: banner, barras de progreso y reporte final) y registro (`registro`).
 - `config.toml`: todos los parámetros del proyecto.
 
+## Análisis (Python)
+
+`analisis/` contiene los análisis sobre los CSV de `output/` (requiere `pip install -r analisis/requirements.txt`). Parámetros en `analisis/config.toml`; las rutas de los CSV se leen de `config.toml`. Salida en `output/analisis/` (HTML autocontenido con gráficos Plotly y CSV).
+
+- `python -m analisis screening`: calidad y valor. Percentiles dentro del sector por métrica, agrupadas en ejes de calidad y valor; puntaje = promedio ponderado.
+- `python -m analisis riesgo`: retorno anualizado, volatilidad, Sharpe, caída máxima, beta y correlaciones.
+- `python -m analisis ficha AAPL MSFT`: ficha de una o más empresas (valoración, calidad, precio, riesgo, fundamentales y comparables).
+- `python -m analisis todo`: screening y riesgo. Pruebas: `python -m unittest analisis.tests.test_calculos`.
+- Orden: primero el pipeline (`cargo run --release`) y después los análisis; los análisis no descargan nada.
+
 ## Prioridades
 
 Este proyecto debe priorizar, en este orden de importancia cuando haya conflicto:
@@ -52,6 +62,7 @@ Este proyecto debe priorizar, en este orden de importancia cuando haya conflicto
 - **Log por corrida** en `log/` (`[log]` en `config.toml`): `sp500_<AAAAMMDD_HHMMSS>[_parcial].log`, una línea por evento con nivel (`INFO`/`WARN`/`ERROR`) y etapa. Incluye los argumentos, el resultado de cada símbolo, cada intento fallido de una solicitud (con la URL), los símbolos omitidos o sin capitalización, los errores fatales y los pánicos. Para revisar una corrida: `grep -E "WARN|ERROR" log/<archivo>.log`. Un evento nuevo se registra con `registro::info/aviso/error(etapa, mensaje)`. `log/` no se versiona; al iniciar una corrida se borran los más antiguos y quedan los últimos `conservar` (30; 0 = sin límite).
 - **Consola:** la salida por terminal es solo presentación (barras por etapa si hay terminal, líneas simples si se redirige); el detalle técnico va al log. Cada etapa devuelve en su `Informe` el `detalle` y los `avisos` que muestra el reporte final.
 - Todos los CSV de salida van en `output/` (las rutas están en `config.toml`; la carpeta se crea sola) y los logs en `log/`; la raíz del proyecto solo contiene código y configuración. Los nombres de archivo de este documento se refieren a esa carpeta.
+- **Cuidado al interpretar los análisis:** el universo son las empresas actuales del índice (sesgo de supervivencia); los fundamentales son los últimos reexpresados (no point-in-time); las 56 empresas sin capitalización no tienen valor ni puntaje; la deuda neta solo considera deuda de largo plazo no corriente. Los valores extremos se marcan en la columna "Revisar" del screening (umbrales en `[alertas]` de `analisis/config.toml`) y conviene revisarlos antes de confiar en el puntaje.
 - Los CSV de salida y `target/` son regenerables; no son parte del código. Todos los CSV se escriben de forma atómica (`comun::salida::Atomico`): el archivo anterior se conserva si la etapa falla.
 
 ## Notas de los datos

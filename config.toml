@@ -3,6 +3,7 @@
 [general]
 url_constituyentes = "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv"
 formato_fecha = "%Y-%m-%d"
+salida_empresas = "output/sp500_empresas.csv"
 
 [precios]
 user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) sp500_precios/0.1"

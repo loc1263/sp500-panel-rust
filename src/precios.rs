@@ -157,7 +157,8 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
         p.espera_reintento_ms,
     )?);
 
-    let simbolos = Arc::new(simbolos::lista(cfg, opciones)?);
+    let empresas = simbolos::empresas(cfg, opciones)?;
+    let simbolos = Arc::new(empresas.iter().map(|e| e.simbolo.clone()).collect::<Vec<_>>());
     let total = simbolos.len();
     registro::info(
         "precios",
@@ -224,6 +225,9 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
     escritor.cerrar()?;
     escritor_s.cerrar()?;
 
+    let salida_empresas = opciones.ruta(&cfg.general.salida_empresas);
+    simbolos::guardar(&empresas, &salida_empresas)?;
+
     progreso.terminar(fallidos.is_empty());
     registro::info(
         "precios",
@@ -234,7 +238,11 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
         etapa: "precios",
         procesados: resultados.len(),
         fallidos,
-        detalle: vec![format!("{} filas → {salida}", miles(n)), format!("{} splits → {salida_splits}", miles(n_splits))],
+        detalle: vec![
+            format!("{} filas → {salida}", miles(n)),
+            format!("{} splits → {salida_splits}", miles(n_splits)),
+            format!("{} empresas con sector → {salida_empresas}", miles(empresas.len())),
+        ],
         avisos: Vec::new(),
         duracion: inicio.elapsed(),
     })

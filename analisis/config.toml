@@ -1,0 +1,94 @@
+# Parámetros de los análisis (screening, riesgo y retorno, ficha de empresa).
+# Las rutas de los CSV se leen de ../config.toml.
+
+[general]
+carpeta_salida = "output/analisis"
+# Un sector con menos empresas que esto se compara contra todo el universo.
+min_empresas_sector = 8
+# Un CSV de salida de cada análisis junto al informe HTML.
+guardar_csv = true
+
+[riesgo]
+# Tasa libre de riesgo anual para el ratio de Sharpe (0.0 = sin descontar).
+tasa_libre_riesgo = 0.0
+dias_bolsa_anio = 252
+# Mínimo de sesiones para calcular estadísticas anuales de una acción.
+min_sesiones = 252
+# Un movimiento diario mayor a este umbral se informa como alerta de datos (puede ser real).
+umbral_alerta_diaria = 0.40
+cantidad_extremos = 15
+
+[screening]
+top_general = 30
+top_por_sector = 5
+# Ponderación del puntaje final (suman 1).
+peso_calidad = 0.5
+peso_valor = 0.5
+# Mínimo de grupos con dato para calificar.
+min_grupos_calidad = 3
+min_grupos_valor = 1
+# Trimestres de la ventana para medir la estabilidad del margen operativo.
+trimestres_estabilidad = 8
+min_trimestres_estabilidad = 6
+
+# Valores que probablemente reflejan una utilidad extraordinaria o un dato a revisar; se marcan en las tablas.
+[alertas]
+pe_minimo = 3.0
+fcf_yield_maximo = 0.25
+crecimiento_ingresos_maximo = 1.0
+roe_maximo = 1.0
+
+# Cada grupo promedia los percentiles (0-100, dentro del sector) de sus métricas; el puntaje del
+# eje es el promedio de sus grupos. `no_aplica` lista sectores donde la métrica no tiene sentido.
+# `solo_positivos`: un valor <= 0 se trata como dato ausente (p. ej. P/E con pérdidas).
+
+[[calidad]]
+nombre = "Rentabilidad"
+metricas = [
+  { columna = "ROE", mayor_es_mejor = true },
+  { columna = "ROA", mayor_es_mejor = true },
+]
+
+[[calidad]]
+nombre = "Márgenes"
+metricas = [
+  { columna = "OperatingMargin", mayor_es_mejor = true },
+  { columna = "FCFMargin", mayor_es_mejor = true, no_aplica = ["Financials"] },
+]
+
+[[calidad]]
+nombre = "Solidez"
+metricas = [
+  { columna = "NetDebtToEBITDA", mayor_es_mejor = false, no_aplica = ["Financials"] },
+  { columna = "InterestCoverage", mayor_es_mejor = true, no_aplica = ["Financials"] },
+  { columna = "LiabilitiesToAssets", mayor_es_mejor = false },
+]
+
+[[calidad]]
+nombre = "Crecimiento"
+metricas = [
+  { columna = "Crec_Ingresos_TTM", mayor_es_mejor = true },
+  { columna = "Crec_UtilidadOp_TTM", mayor_es_mejor = true },
+]
+
+[[calidad]]
+nombre = "Estabilidad"
+metricas = [
+  { columna = "Estab_MargenOp", mayor_es_mejor = false },
+]
+
+[[valor]]
+nombre = "Múltiplos"
+metricas = [
+  { columna = "PE", mayor_es_mejor = false, solo_positivos = true },
+  { columna = "EV_EBITDA", mayor_es_mejor = false, solo_positivos = true, no_aplica = ["Financials"] },
+  { columna = "PS", mayor_es_mejor = false, solo_positivos = true },
+  { columna = "PB", mayor_es_mejor = false, solo_positivos = true },
+]
+
+[[valor]]
+nombre = "Rendimientos"
+metricas = [
+  { columna = "FCFYield", mayor_es_mejor = true, no_aplica = ["Financials"] },
+  { columna = "RendimientoAccionista", mayor_es_mejor = true },
+]

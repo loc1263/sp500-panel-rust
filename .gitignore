@@ -2,3 +2,5 @@
 *.csv
 *.part
 /log/
+/output/
+__pycache__/

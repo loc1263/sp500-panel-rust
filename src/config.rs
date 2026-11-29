@@ -29,6 +29,7 @@ pub struct Config {
 pub struct General {
     pub url_constituyentes: String,
     pub formato_fecha: String,
+    pub salida_empresas: String,
 }
 
 #[derive(Deserialize)]
