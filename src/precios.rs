@@ -196,9 +196,11 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     }
 
     resultados.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut escritor = Atomico::crear(&cfg.precios.salida)?;
+    let salida = opciones.ruta(&cfg.precios.salida);
+    let salida_splits = opciones.ruta(&cfg.precios.salida_splits);
+    let mut escritor = Atomico::crear(&salida)?;
     escritor.write_all(b"Symbol,Date,Open,High,Low,Close,AdjClose,Volume\n")?;
-    let mut escritor_s = Atomico::crear(&cfg.precios.salida_splits)?;
+    let mut escritor_s = Atomico::crear(&salida_splits)?;
     escritor_s.write_all(b"Symbol,Date,Numerator,Denominator\n")?;
     let mut n = 0;
     let mut n_splits = 0;
@@ -211,8 +213,8 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     escritor.cerrar()?;
     escritor_s.cerrar()?;
 
-    println!("{n} filas de {} símbolos guardadas en {}", resultados.len(), cfg.precios.salida);
-    println!("{n_splits} splits guardados en {}", cfg.precios.salida_splits);
+    println!("{n} filas de {} símbolos guardadas en {}", resultados.len(), salida);
+    println!("{n_splits} splits guardados en {salida_splits}");
     if !fallidos.is_empty() {
         fallidos.sort();
         println!("Fallaron {}: {}", fallidos.len(), fallidos.join(", "));

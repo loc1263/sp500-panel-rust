@@ -44,7 +44,7 @@ Este proyecto debe priorizar, en este orden de importancia cuando haya conflicto
 ## Convenciones
 
 - **Sin valores en duro:** URLs, hilos, reintentos, esperas, rutas, rangos y formatos van en `config.toml`. Una clave nueva se agrega en `src/config.rs` y en `config.toml` a la vez; la configuración rechaza claves desconocidas.
-- `--config otra.toml` usa otro archivo; `--simbolos A,B`, `--limite N` y `--anios N` sobrescriben la configuración en todas las etapas. **Con `--simbolos` o `--limite` los CSV de salida se sobrescriben con el subconjunto**: para pruebas usar un `--config` con otras rutas de salida.
+- `--config otra.toml` usa otro archivo; `--simbolos A,B`, `--limite N` y `--anios N` sobrescriben la configuración en todas las etapas. **Modo parcial:** con `--simbolos` o `--limite` todas las etapas leen y escriben archivos con el sufijo `_parcial` (p. ej. `sp500_precios_5y_parcial.csv`) y los CSV completos no se tocan. Una etapa en modo parcial lee los `_parcial` de las demás, así que `indicadores` necesita antes una corrida parcial de `precios` y `sec`. Solo para pruebas.
 - No enviar el `user_agent` de la SEC (nombre y correo) a servicios que no sean sec.gov.
 - Código y comentarios en español, con el encabezado de autor y fecha de los archivos nuevos; comentarios breves, solo el porqué.
 - Ejecutar: `cargo run --release` (todo el pipeline) o `cargo run --release -- precios sec` (solo esas etapas; las dependencias no elegidas se dan por cumplidas). Pruebas: `cargo test --release`. En Windows no se puede recompilar un `.exe` mientras corre: usar otra carpeta con `--target-dir` si hace falta.

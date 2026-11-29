@@ -7,6 +7,7 @@ use std::fs::File;
 
 use chrono::NaiveDate;
 
+use crate::comun::opciones::Opciones;
 use crate::config::Config;
 use crate::Resultado;
 
@@ -33,13 +34,13 @@ pub struct FilaF {
 }
 
 // Lee sec_fundamentales.csv agrupado por símbolo, en el orden del archivo.
-fn leer_fundamentales(cfg: &Config) -> Resultado<(HashMap<String, usize>, Vec<(String, Vec<FilaF>)>)> {
-    let mut lector = leer_csv(&cfg.fundamentales.salida)?;
+fn leer_fundamentales(cfg: &Config, ruta: &str) -> Resultado<(HashMap<String, usize>, Vec<(String, Vec<FilaF>)>)> {
+    let mut lector = leer_csv(ruta)?;
     let col: HashMap<String, usize> =
         lector.headers()?.iter().enumerate().map(|(i, h)| (h.to_string(), i)).collect();
     for n in REQUERIDAS {
         if !col.contains_key(*n) {
-            return Err(format!("falta la columna {n} en {}", cfg.fundamentales.salida).into());
+            return Err(format!("falta la columna {n} en {ruta}").into());
         }
     }
     let mut grupos: Vec<(String, Vec<FilaF>)> = Vec::new();
@@ -64,9 +65,9 @@ pub struct Precios {
     pub adj: Vec<f64>,
 }
 
-fn leer_precios(cfg: &Config) -> Resultado<HashMap<String, Precios>> {
+fn leer_precios(cfg: &Config, ruta: &str) -> Resultado<HashMap<String, Precios>> {
     let mut mapa: HashMap<String, Precios> = HashMap::new();
-    for r in leer_csv(&cfg.precios.salida)?.records() {
+    for r in leer_csv(ruta)?.records() {
         let r = r?;
         let (Ok(close), Ok(adj)) = (r[5].parse::<f64>(), r[6].parse::<f64>()) else { continue };
         let s = mapa.entry(r[0].to_string()).or_insert_with(|| Precios {
@@ -81,9 +82,9 @@ fn leer_precios(cfg: &Config) -> Resultado<HashMap<String, Precios>> {
     Ok(mapa)
 }
 
-fn leer_splits(cfg: &Config) -> Resultado<HashMap<String, Vec<(NaiveDate, f64)>>> {
+fn leer_splits(cfg: &Config, ruta: &str) -> Resultado<HashMap<String, Vec<(NaiveDate, f64)>>> {
     let mut mapa: HashMap<String, Vec<(NaiveDate, f64)>> = HashMap::new();
-    for r in leer_csv(&cfg.precios.salida_splits)?.records() {
+    for r in leer_csv(ruta)?.records() {
         let r = r?;
         let (Ok(n), Ok(d)) = (r[2].parse::<f64>(), r[3].parse::<f64>()) else { continue };
         mapa.entry(r[0].to_string()).or_default().push((fecha(&r[1], &cfg.general.formato_fecha)?, n / d));
@@ -101,10 +102,11 @@ pub struct Portada {
 // Acciones en circulación: de la portada del informe (dei) y del balance (us-gaap) para verificar.
 fn leer_acciones(
     cfg: &Config,
+    ruta: &str,
 ) -> Resultado<(HashMap<String, Vec<Portada>>, HashMap<(String, String), Vec<(NaiveDate, f64)>>)> {
     let mut portadas: HashMap<String, Vec<Portada>> = HashMap::new();
     let mut balances: HashMap<(String, String), Vec<(NaiveDate, f64)>> = HashMap::new();
-    let mut lector = leer_csv(&cfg.sec.salida)?;
+    let mut lector = leer_csv(ruta)?;
     let mut r = csv::ByteRecord::new();
     while lector.read_byte_record(&mut r)? {
         let concepto = r.get(3).unwrap_or_default();
@@ -144,8 +146,15 @@ pub struct Entradas {
     pub balances: Balances,
 }
 
-pub fn leer(cfg: &Config) -> Resultado<Entradas> {
-    let (col, grupos) = leer_fundamentales(cfg)?;
-    let (portadas, balances) = leer_acciones(cfg)?;
-    Ok(Entradas { col, grupos, precios: leer_precios(cfg)?, splits: leer_splits(cfg)?, portadas, balances })
+pub fn leer(cfg: &Config, o: &Opciones) -> Resultado<Entradas> {
+    let (col, grupos) = leer_fundamentales(cfg, &o.ruta(&cfg.fundamentales.salida))?;
+    let (portadas, balances) = leer_acciones(cfg, &o.ruta(&cfg.sec.salida))?;
+    Ok(Entradas {
+        col,
+        grupos,
+        precios: leer_precios(cfg, &o.ruta(&cfg.precios.salida))?,
+        splits: leer_splits(cfg, &o.ruta(&cfg.precios.salida_splits))?,
+        portadas,
+        balances,
+    })
 }

@@ -56,15 +56,11 @@ fn escribir(linea: &mut String, x: Option<f64>, fmt: Fmt, decimales: usize) {
 pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     let inicio = Instant::now();
     let ind = &cfg.indicadores;
-    let mut e = lectura::leer(cfg)?;
-    if let Some(s) = &opciones.simbolos {
-        e.grupos.retain(|(simbolo, _)| s.contains(simbolo));
-    }
-    if let Some(n) = opciones.limite {
-        e.grupos.truncate(n);
-    }
+    let e = lectura::leer(cfg, opciones)?;
+    let salida = opciones.ruta(&ind.salida);
+    let salida_valoracion = opciones.ruta(&ind.salida_valoracion);
 
-    let mut escritor = Atomico::crear(&ind.salida)?;
+    let mut escritor = Atomico::crear(&salida)?;
     let nombres: Vec<&str> = periodos::COLUMNAS.iter().map(|c| c.0).collect();
     writeln!(escritor, "Symbol,PeriodEnd,FiscalPeriod,{}", nombres.join(","))?;
     let mut valoraciones = Vec::new();
@@ -92,7 +88,7 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     let Some(primera) = valoraciones.first() else {
         return Err("sin datos para la valoración".into());
     };
-    let mut escritor_v = Atomico::crear(&ind.salida_valoracion)?;
+    let mut escritor_v = Atomico::crear(&salida_valoracion)?;
     let nombres_v: Vec<&str> = primera.campos.iter().map(|c| c.0.as_str()).collect();
     writeln!(escritor_v, "Symbol,PriceDate,PeriodEnd,SharesCheck,{}", nombres_v.join(","))?;
     for v in &valoraciones {
@@ -104,8 +100,8 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     }
     escritor_v.cerrar()?;
 
-    println!("{n_periodos} períodos de {} símbolos guardados en {}", e.grupos.len(), ind.salida);
-    println!("{} valoraciones guardadas en {}", valoraciones.len(), ind.salida_valoracion);
+    println!("{n_periodos} períodos de {} símbolos guardados en {}", e.grupos.len(), salida);
+    println!("{} valoraciones guardadas en {}", valoraciones.len(), salida_valoracion);
     if !omitidos.is_empty() {
         println!(
             "Sin año fiscal completo o sin precios, omitidos de la valoración ({}): {}",

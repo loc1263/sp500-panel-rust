@@ -99,9 +99,11 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
 
     // Se escribe a medida que llegan los resultados, pero en el orden de la lista de símbolos,
     // para que la salida sea idéntica entre ejecuciones sin acumular todo en memoria.
-    let mut escritor = Atomico::crear(&cfg.sec.salida)?;
+    let salida = opciones.ruta(&cfg.sec.salida);
+    let salida_fundamentales = opciones.ruta(&cfg.fundamentales.salida);
+    let mut escritor = Atomico::crear(&salida)?;
     escritor.write_all(b"Symbol,CIK,Taxonomy,Concept,Unit,Start,End,Value,Form,FY,FP,Filed,Accession,Frame\n")?;
-    let mut escritor_f = Atomico::crear(&cfg.fundamentales.salida)?;
+    let mut escritor_f = Atomico::crear(&salida_fundamentales)?;
     let columnas: Vec<&str> = cfg.fundamentales.metricas.iter().map(|m| m.nombre.as_str()).collect();
     writeln!(escritor_f, "Symbol,CIK,PeriodEnd,PeriodType,{}", columnas.join(","))?;
 
@@ -138,9 +140,9 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones) -> Resultado<Informe> {
     println!(
         "{filas_total} filas de {} símbolos guardadas en {}",
         total - errores.len(),
-        cfg.sec.salida
+        salida
     );
-    println!("{fund_total} períodos guardados en {}", cfg.fundamentales.salida);
+    println!("{fund_total} períodos guardados en {salida_fundamentales}");
     if !sin_cik.is_empty() {
         println!("Sin CIK en la SEC ({}): {}", sin_cik.len(), sin_cik.join(", "));
     }

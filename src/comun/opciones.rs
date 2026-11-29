@@ -4,6 +4,8 @@
 
 use crate::Resultado;
 
+const SUFIJO_PARCIAL: &str = "_parcial";
+
 #[derive(Default, Clone)]
 pub struct Opciones {
     pub simbolos: Option<Vec<String>>,
@@ -12,6 +14,23 @@ pub struct Opciones {
 }
 
 impl Opciones {
+    // Con un subconjunto de símbolos los archivos van aparte para no pisar los completos.
+    pub fn parcial(&self) -> bool {
+        self.simbolos.is_some() || self.limite.is_some()
+    }
+
+    // Ruta de un archivo de salida o de entrada: en modo parcial lleva el sufijo `_parcial` antes de la extensión.
+    pub fn ruta(&self, base: &str) -> String {
+        if !self.parcial() {
+            return base.to_string();
+        }
+        let inicio_nombre = base.rfind(['/', '\\']).map_or(0, |i| i + 1);
+        match base[inicio_nombre..].rfind('.') {
+            Some(i) => format!("{}{SUFIJO_PARCIAL}{}", &base[..inicio_nombre + i], &base[inicio_nombre + i..]),
+            None => format!("{base}{SUFIJO_PARCIAL}"),
+        }
+    }
+
     // Devuelve los argumentos posicionales (subcomandos) y las opciones reconocidas.
     pub fn desde_args(args: &[String]) -> Resultado<(Vec<String>, Opciones)> {
         let mut o = Opciones::default();
@@ -52,6 +71,22 @@ mod tests {
         assert_eq!(o.simbolos, Some(vec!["AAPL".to_string(), "MSFT".to_string()]));
         assert_eq!(o.limite, Some(5));
         assert_eq!(o.anios, None);
+    }
+
+    #[test]
+    fn el_modo_parcial_agrega_sufijo_a_las_rutas() {
+        let completo = Opciones::default();
+        assert!(!completo.parcial());
+        assert_eq!(completo.ruta("datos/precios.csv"), "datos/precios.csv");
+
+        let parcial = Opciones { limite: Some(3), ..Opciones::default() };
+        assert!(parcial.parcial());
+        assert_eq!(parcial.ruta("precios.csv"), "precios_parcial.csv");
+        assert_eq!(parcial.ruta("datos.v2/precios.csv"), "datos.v2/precios_parcial.csv");
+        assert_eq!(parcial.ruta("datos.v2/precios"), "datos.v2/precios_parcial");
+
+        let con_simbolos = Opciones { simbolos: Some(vec!["AAPL".into()]), ..Opciones::default() };
+        assert!(con_simbolos.parcial());
     }
 
     #[test]

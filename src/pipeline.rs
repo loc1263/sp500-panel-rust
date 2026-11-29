@@ -27,6 +27,9 @@ fn ejecutar_etapa(nombre: &str, cfg: &Arc<Config>, opciones: &Opciones) -> Resul
 pub fn correr(cfg: &Arc<Config>, opciones: &Opciones, seleccion: &[String]) -> Resultado<Vec<Informe>> {
     let inicio = Instant::now();
     let pipeline = &cfg.pipeline;
+    if opciones.parcial() {
+        println!("Modo parcial: los archivos se leen y escriben con el sufijo _parcial.");
+    }
     for s in seleccion {
         if !pipeline.etapas.iter().any(|e| &e.nombre == s) {
             return Err(format!("etapa desconocida: {s}").into());
