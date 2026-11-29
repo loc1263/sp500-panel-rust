@@ -7,7 +7,7 @@ formato_fecha = "%Y-%m-%d"
 [precios]
 user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) sp500_precios/0.1"
 # Marcadores: {ticker}, {rango}, {intervalo}
-url_chart = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range={rango}&interval={intervalo}&events=history"
+url_chart = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range={rango}&interval={intervalo}&events=split"
 rango = "5y"
 intervalo = "1d"
 hilos = 24
@@ -16,6 +16,7 @@ espera_reintento_ms = 800
 timeout_s = 30
 decimales = 4
 salida = "sp500_precios_5y.csv"
+salida_splits = "sp500_splits.csv"
 
 [sec]
 # La SEC exige identificarse con nombre y correo.
@@ -261,3 +262,35 @@ tipo = "saldo"
 taxonomia = "us-gaap"
 unidad = "shares"
 conceptos = ["CommonStockSharesOutstanding"]
+
+[indicadores]
+# Indicadores calculados a partir de precios, splits, companyfacts y fundamentales.
+salida = "sp500_indicadores.csv"
+salida_valoracion = "sp500_valoracion.csv"
+# Decimales de los ratios; los montos se escriben sin decimales.
+decimales = 4
+dias_anio = 365
+# Margen al ubicar un trimestre respecto del cierre del año fiscal (años de 52/53 semanas).
+tolerancia_dias = 15
+# Diferencia máxima aceptada entre las acciones de la portada y las del balance (0.10 = 10 %).
+tolerancia_acciones = 0.10
+dias_bolsa_anio = 252
+# Horizontes de rentabilidad, en meses.
+horizontes_meses = [1, 3, 6, 12, 36, 60]
+
+# Trimestres fiscales: tipo de período acumulado (de [[fundamentales.periodos]]) y días antes del cierre del año.
+[[indicadores.posiciones]]
+periodo = "Q"
+dias_antes = 273
+
+[[indicadores.posiciones]]
+periodo = "6M"
+dias_antes = 182
+
+[[indicadores.posiciones]]
+periodo = "9M"
+dias_antes = 91
+
+[[indicadores.posiciones]]
+periodo = "FY"
+dias_antes = 0

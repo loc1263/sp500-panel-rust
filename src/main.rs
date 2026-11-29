@@ -2,6 +2,7 @@
 // Autor: Luis Oyanader C + Claude
 // Fecha: 2026-11-29
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{BufWriter, Write as _};
@@ -29,6 +30,26 @@ struct Chart {
 struct Serie {
     timestamp: Option<Vec<i64>>,
     indicators: Indicadores,
+    events: Option<Eventos>,
+}
+
+#[derive(Deserialize)]
+struct Eventos {
+    splits: Option<HashMap<String, Split>>,
+}
+
+#[derive(Deserialize)]
+struct Split {
+    date: i64,
+    numerator: f64,
+    denominator: f64,
+}
+
+// Filas de precios y de splits de un símbolo, ya serializadas.
+struct Descarga {
+    precios: String,
+    splits: String,
+    n_splits: usize,
 }
 
 #[derive(Deserialize)]
@@ -51,8 +72,7 @@ struct AdjClose {
     adjclose: Vec<Option<f64>>,
 }
 
-// Devuelve las filas CSV (sin cabecera) de un símbolo, ya serializadas.
-fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<String> {
+fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<Descarga> {
     let p = &cfg.precios;
     // Yahoo usa guion en lugar de punto (BRK.B -> BRK-B).
     let url = p
@@ -66,6 +86,23 @@ fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<String>
         .result
         .and_then(|r| r.into_iter().next())
         .ok_or("respuesta sin datos")?;
+    let mut splits: Vec<Split> = serie
+        .events
+        .and_then(|e| e.splits)
+        .map(|m| m.into_values().collect())
+        .unwrap_or_default();
+    splits.sort_by_key(|s| s.date);
+    let mut texto_splits = String::new();
+    for s in &splits {
+        let Some(fecha) = DateTime::from_timestamp(s.date, 0) else { continue };
+        let _ = writeln!(
+            texto_splits,
+            "{simbolo},{},{},{}",
+            fecha.format(&cfg.general.formato_fecha),
+            s.numerator,
+            s.denominator
+        );
+    }
     let tiempos = serie.timestamp.ok_or("respuesta sin fechas")?;
     let q = serie.indicators.quote.into_iter().next().ok_or("sin cotizaciones")?;
     let adj = serie
@@ -98,10 +135,10 @@ fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<String>
         }
         salida.push('\n');
     }
-    Ok(salida)
+    Ok(Descarga { precios: salida, splits: texto_splits, n_splits: splits.len() })
 }
 
-fn descargar_con_reintentos(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<String> {
+fn descargar_con_reintentos(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<Descarga> {
     let mut ultimo = None;
     for intento in 1..=cfg.precios.reintentos {
         match descargar(cliente, cfg, simbolo) {
@@ -129,7 +166,7 @@ fn main() -> Resultado<()> {
     println!("{total} símbolos del S&P 500");
 
     let siguiente = Arc::new(AtomicUsize::new(0));
-    let (tx, rx) = mpsc::channel::<(String, Resultado<String>)>();
+    let (tx, rx) = mpsc::channel::<(String, Resultado<Descarga>)>();
 
     let hilos: Vec<_> = (0..cfg.precios.hilos)
         .map(|_| {
@@ -168,14 +205,21 @@ fn main() -> Resultado<()> {
     resultados.sort_by(|a, b| a.0.cmp(&b.0));
     let mut escritor = BufWriter::with_capacity(1 << 20, File::create(&cfg.precios.salida)?);
     escritor.write_all(b"Symbol,Date,Open,High,Low,Close,AdjClose,Volume\n")?;
+    let mut escritor_s = BufWriter::new(File::create(&cfg.precios.salida_splits)?);
+    escritor_s.write_all(b"Symbol,Date,Numerator,Denominator\n")?;
     let mut n = 0;
-    for (_, texto) in &resultados {
-        escritor.write_all(texto.as_bytes())?;
-        n += texto.bytes().filter(|&b| b == b'\n').count();
+    let mut n_splits = 0;
+    for (_, d) in &resultados {
+        escritor.write_all(d.precios.as_bytes())?;
+        escritor_s.write_all(d.splits.as_bytes())?;
+        n += d.precios.bytes().filter(|&b| b == b'\n').count();
+        n_splits += d.n_splits;
     }
     escritor.flush()?;
+    escritor_s.flush()?;
 
     println!("{n} filas de {} símbolos guardadas en {}", resultados.len(), cfg.precios.salida);
+    println!("{n_splits} splits guardados en {}", cfg.precios.salida_splits);
     if !fallidos.is_empty() {
         fallidos.sort();
         println!("Fallaron {}: {}", fallidos.len(), fallidos.join(", "));

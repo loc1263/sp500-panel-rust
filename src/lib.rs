@@ -21,6 +21,7 @@ pub struct Config {
     pub precios: Precios,
     pub sec: Sec,
     pub fundamentales: Fundamentales,
+    pub indicadores: Indicadores,
 }
 
 #[derive(Deserialize)]
@@ -43,6 +44,7 @@ pub struct Precios {
     pub timeout_s: u64,
     pub decimales: usize,
     pub salida: String,
+    pub salida_splits: String,
 }
 
 #[derive(Deserialize)]
@@ -59,6 +61,28 @@ pub struct Sec {
     pub espera_reintento_ms: u64,
     pub timeout_s: u64,
     pub salida: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Indicadores {
+    pub salida: String,
+    pub salida_valoracion: String,
+    pub decimales: usize,
+    pub dias_anio: i64,
+    pub tolerancia_dias: i64,
+    pub tolerancia_acciones: f64,
+    pub dias_bolsa_anio: usize,
+    pub horizontes_meses: Vec<u32>,
+    pub posiciones: Vec<Posicion>,
+}
+
+// Ubicación de cada trimestre fiscal respecto del cierre del año fiscal.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Posicion {
+    pub periodo: String,
+    pub dias_antes: i64,
 }
 
 #[derive(Deserialize)]
