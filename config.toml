@@ -17,8 +17,8 @@ espera_reintento_ms = 800
 intervalo_ms = 0
 timeout_s = 30
 decimales = 4
-salida = "sp500_precios_5y.csv"
-salida_splits = "sp500_splits.csv"
+salida = "output/sp500_precios_5y.csv"
+salida_splits = "output/sp500_splits.csv"
 
 [sec]
 # La SEC exige identificarse con nombre y correo.
@@ -34,10 +34,10 @@ espera_reintento_ms = 1000
 # Mínimo entre solicitudes de todos los hilos; la SEC permite 10 por segundo.
 intervalo_ms = 125
 timeout_s = 120
-salida = "sec_companyfacts.csv"
+salida = "output/sec_companyfacts.csv"
 
 [fundamentales]
-salida = "sec_fundamentales.csv"
+salida = "output/sec_fundamentales.csv"
 
 # Períodos de los hechos de flujo según su duración en días. Los hechos con otra duración se ignoran.
 # Los estados de flujo de caja de 10-Q solo existen acumulados (6M, 9M).
@@ -267,8 +267,8 @@ conceptos = ["CommonStockSharesOutstanding"]
 
 [indicadores]
 # Indicadores calculados a partir de precios, splits, companyfacts y fundamentales.
-salida = "sp500_indicadores.csv"
-salida_valoracion = "sp500_valoracion.csv"
+salida = "output/sp500_indicadores.csv"
+salida_valoracion = "output/sp500_valoracion.csv"
 # Decimales de los ratios; los montos se escriben sin decimales.
 decimales = 4
 dias_anio = 365

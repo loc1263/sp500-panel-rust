@@ -21,6 +21,9 @@ pub struct Atomico {
 impl Atomico {
     pub fn crear(destino: impl AsRef<Path>) -> Resultado<Atomico> {
         let destino = destino.as_ref().to_path_buf();
+        if let Some(carpeta) = destino.parent().filter(|c| !c.as_os_str().is_empty()) {
+            fs::create_dir_all(carpeta).map_err(|e| format!("no se pudo crear {}: {e}", carpeta.display()))?;
+        }
         let mut parcial = destino.clone().into_os_string();
         parcial.push(".");
         parcial.push(EXTENSION_PARCIAL);
@@ -75,6 +78,17 @@ mod tests {
         a.cerrar().unwrap();
         assert_eq!(fs::read_to_string(&destino).unwrap(), "a,b\n");
         fs::remove_file(&destino).unwrap();
+    }
+
+    #[test]
+    fn crea_la_carpeta_del_destino() {
+        let carpeta = ruta("carpeta_nueva");
+        let destino = carpeta.join("datos.csv");
+        let mut a = Atomico::crear(&destino).unwrap();
+        a.write_all(b"x").unwrap();
+        a.cerrar().unwrap();
+        assert_eq!(fs::read_to_string(&destino).unwrap(), "x");
+        fs::remove_dir_all(&carpeta).unwrap();
     }
 
     #[test]
