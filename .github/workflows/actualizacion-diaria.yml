@@ -7,8 +7,8 @@ name: Actualización diaria
 
 on:
   schedule:
-    # Lunes a viernes a las 23:30 UTC, después del cierre del mercado de EE. UU.
-    - cron: '30 23 * * 1-5'
+    # Lunes a viernes a las 23:00 UTC (20:00 en Chile con UTC-3), después del cierre del mercado de EE. UU.
+    - cron: '0 23 * * 1-5'
   workflow_dispatch:
 
 permissions:

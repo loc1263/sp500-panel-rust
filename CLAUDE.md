@@ -4,7 +4,7 @@ Datos y análisis del S&P 500, separado en dos proyectos dentro del mismo reposi
 
 - `backend/`: pipeline en Rust que descarga y calcula los datos, y análisis en Python que los exporta en JSON.
 - `frontend/`: sitio estático en Astro que muestra esos datos (screening, riesgo y retorno, empresas y una ficha por empresa).
-- `.github/workflows/actualizacion-diaria.yml`: corrida diaria (lunes a viernes, 23:30 UTC) que ejecuta el backend, compila el frontend y lo publica en GitHub Pages.
+- `.github/workflows/actualizacion-diaria.yml`: corrida diaria (lunes a viernes, 23:00 UTC) que ejecuta el backend, compila el frontend y lo publica en GitHub Pages.
 
 Flujo: `backend` (cargo run) → `backend/output/*.csv` → `python -m analisis` → `backend/output/web/*.json` (contrato de datos) → `frontend` (`npm run build` copia los JSON a `frontend/src/data`) → `frontend/dist` (HTML estático).
 
