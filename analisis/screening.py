@@ -80,6 +80,7 @@ def alertas(df: pd.DataFrame, a: dict) -> pd.Series:
         (f"crec. ingresos > {a['crecimiento_ingresos_maximo']:.0%}", df["Crec_Ingresos_TTM"] > a["crecimiento_ingresos_maximo"]),
         (f"ROE > {a['roe_maximo']:.0%}", df["ROE"] > a["roe_maximo"]),
         ("acciones s/verificar", df["SharesCheck"] == "sin_verificar"),
+        ("precio desactualizado", df["PriceDate"] < df["PriceDate"].max()),
     ]
     out = pd.Series("", index=df.index)
     for texto, mask in reglas:

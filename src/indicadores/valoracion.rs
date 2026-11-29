@@ -12,9 +12,11 @@ use super::periodos::PeriodoFiscal;
 use super::{ratio, Fmt};
 use crate::config::Config;
 
-// Factor acumulado de los splits en (desde, hasta].
-fn factor_splits(splits: Option<&Vec<(NaiveDate, f64)>>, desde: NaiveDate, hasta: NaiveDate) -> f64 {
-    splits.map_or(1.0, |s| s.iter().filter(|(d, _)| *d > desde && *d <= hasta).map(|(_, r)| r).product())
+// Factor acumulado de todos los splits posteriores a `desde`. No hay límite superior: Yahoo ajusta los precios
+// por todos sus splits, incluso uno posterior a la última barra con precio (ocurre cuando faltan los precios
+// tras el split).
+fn factor_splits(splits: Option<&Vec<(NaiveDate, f64)>>, desde: NaiveDate) -> f64 {
+    splits.map_or(1.0, |s| s.iter().filter(|(d, _)| *d > desde).map(|(_, r)| r).product())
 }
 
 // Suma los valores distintos (una por clase de acción) y descarta repeticiones.
@@ -71,7 +73,7 @@ pub fn valorar(
     if let Some((cobertura, presentado, balance)) =
         acciones_recientes(e.portadas.get(simbolo), &e.balances, simbolo)
     {
-        let ajustadas = cobertura * factor_splits(e.splits.get(simbolo), presentado, fecha_precio);
+        let ajustadas = cobertura * factor_splits(e.splits.get(simbolo), presentado);
         match balance {
             Some(b) if (cobertura / b - 1.0).abs() > ind.tolerancia_acciones => bandera = "inconsistente",
             Some(_) => {
@@ -120,12 +122,13 @@ mod tests {
     }
 
     #[test]
-    fn factor_de_splits_solo_en_el_intervalo() {
-        let splits = vec![(d(2022, 6, 6), 20.0), (d(2024, 6, 10), 10.0)];
-        assert_eq!(factor_splits(Some(&splits), d(2022, 1, 1), d(2026, 1, 1)), 200.0);
-        assert_eq!(factor_splits(Some(&splits), d(2022, 6, 6), d(2026, 1, 1)), 10.0);
-        assert_eq!(factor_splits(Some(&splits), d(2024, 6, 10), d(2026, 1, 1)), 1.0);
-        assert_eq!(factor_splits(None, d(2022, 1, 1), d(2026, 1, 1)), 1.0);
+    fn factor_de_splits_posteriores_a_la_fecha() {
+        let splits = vec![(d(2022, 6, 6), 20.0), (d(2024, 6, 10), 10.0), (d(2026, 11, 20), 8.0)];
+        assert_eq!(factor_splits(Some(&splits), d(2022, 1, 1)), 1600.0);
+        assert_eq!(factor_splits(Some(&splits), d(2022, 6, 6)), 80.0);
+        assert_eq!(factor_splits(Some(&splits), d(2026, 10, 30)), 8.0);
+        assert_eq!(factor_splits(Some(&splits), d(2026, 11, 20)), 1.0);
+        assert_eq!(factor_splits(None, d(2022, 1, 1)), 1.0);
     }
 
     #[test]

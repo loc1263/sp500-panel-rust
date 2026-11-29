@@ -234,6 +234,21 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
         format!("terminado: {n} filas en {salida}, {n_splits} splits en {salida_splits}, {} fallidos", fallidos.len()),
     );
     fallidos.sort();
+
+    // Un símbolo cuyo último precio es anterior al del resto (p. ej. Yahoo sin cierres tras un split) queda desactualizado.
+    let ultimas: Vec<(&str, &str)> = resultados
+        .iter()
+        .filter_map(|(s, d)| Some((s.as_str(), d.precios.lines().last()?.split(',').nth(1)?)))
+        .collect();
+    let mas_reciente = ultimas.iter().map(|(_, f)| *f).max().unwrap_or("");
+    let avisos: Vec<String> = ultimas
+        .iter()
+        .filter(|(_, f)| *f < mas_reciente)
+        .map(|(s, f)| format!("{s}: último precio {f}, el resto llega al {mas_reciente}"))
+        .collect();
+    for a in &avisos {
+        registro::aviso("precios", a);
+    }
     Ok(Informe {
         etapa: "precios",
         procesados: resultados.len(),
@@ -243,7 +258,7 @@ pub fn ejecutar(cfg: &Arc<Config>, opciones: &Opciones, consola: &Consola) -> Re
             format!("{} splits → {salida_splits}", miles(n_splits)),
             format!("{} empresas con sector → {salida_empresas}", miles(empresas.len())),
         ],
-        avisos: Vec::new(),
+        avisos,
         duracion: inicio.elapsed(),
     })
 }
