@@ -3,65 +3,21 @@
 // Fecha: 2026-11-29
 
 use std::collections::{BTreeMap, HashMap};
-use std::error::Error;
 use std::fmt::Write as _;
-use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use chrono::{Months, NaiveDate, Utc};
 use reqwest::blocking::Client;
-use serde::de::DeserializeOwned;
 use serde::Deserialize;
+use sp500_precios::comun::http::Http;
+use sp500_precios::comun::salida::Atomico;
+use sp500_precios::comun::tiempo;
 use sp500_precios::{cargar_config, obtener_simbolos, Config, Fundamentales, Resultado, Tipo};
-
-// Reparte las solicitudes de todos los hilos a un ritmo máximo común.
-struct ClienteSec {
-    cliente: Client,
-    siguiente: Mutex<Instant>,
-    intervalo: Duration,
-    reintentos: u32,
-    espera_reintento: Duration,
-}
-
-impl ClienteSec {
-    fn esperar_turno(&self) {
-        let espera = {
-            let mut s = self.siguiente.lock().unwrap();
-            let turno = (*s).max(Instant::now());
-            *s = turno + self.intervalo;
-            turno - Instant::now().min(turno)
-        };
-        if !espera.is_zero() {
-            thread::sleep(espera);
-        }
-    }
-
-    fn json<T: DeserializeOwned>(&self, url: &str) -> Resultado<T> {
-        let mut ultimo: Option<Box<dyn Error + Send + Sync>> = None;
-        for intento in 1..=self.reintentos {
-            self.esperar_turno();
-            let r = self
-                .cliente
-                .get(url)
-                .send()
-                .and_then(|r| r.error_for_status())
-                .and_then(|r| r.json());
-            match r {
-                Ok(v) => return Ok(v),
-                Err(e) => {
-                    ultimo = Some(e.into());
-                    thread::sleep(self.espera_reintento * intento);
-                }
-            }
-        }
-        Err(ultimo.unwrap())
-    }
-}
 
 #[derive(Deserialize)]
 struct EntradaTicker {
@@ -228,7 +184,7 @@ struct Salida {
     n_fund: usize,
 }
 
-fn procesar(sec: &ClienteSec, cfg: &Config, simbolo: &str, cik: u64, corte: &str) -> Resultado<Salida> {
+fn procesar(sec: &Http, cfg: &Config, simbolo: &str, cik: u64, corte: &str) -> Resultado<Salida> {
     let url = cfg.sec.url_companyfacts.replace("{cik}", &format!("{cik:010}"));
     let datos: CompanyFacts = sec.json(&url)?;
     let (largo, n_largo) = filas(simbolo, cik, &datos, &cfg.sec.formularios, corte);
@@ -274,16 +230,8 @@ fn main() -> Resultado<()> {
     let (cfg, args) = cargar_config()?;
     let cfg = Arc::new(cfg);
     let opciones = Opciones::desde_args(&cfg, args)?;
-    let sec = Arc::new(ClienteSec {
-        cliente: Client::builder()
-            .user_agent(&cfg.sec.user_agent)
-            .timeout(Duration::from_secs(cfg.sec.timeout_s))
-            .build()?,
-        siguiente: Mutex::new(Instant::now()),
-        intervalo: Duration::from_millis(cfg.sec.intervalo_ms),
-        reintentos: cfg.sec.reintentos,
-        espera_reintento: Duration::from_millis(cfg.sec.espera_reintento_ms),
-    });
+    let s = &cfg.sec;
+    let sec = Arc::new(Http::nuevo(&s.user_agent, s.timeout_s, s.intervalo_ms, s.reintentos, s.espera_reintento_ms)?);
 
     // La lista del S&P 500 se pide con un cliente aparte para no enviar el agente de la SEC a GitHub.
     let mut simbolos = match opciones.simbolos {
@@ -340,9 +288,9 @@ fn main() -> Resultado<()> {
 
     // Se escribe a medida que llegan los resultados, pero en el orden de la lista de símbolos,
     // para que la salida sea idéntica entre ejecuciones sin acumular todo en memoria.
-    let mut escritor = BufWriter::with_capacity(1 << 20, File::create(&opciones.salida)?);
+    let mut escritor = Atomico::crear(&opciones.salida)?;
     escritor.write_all(b"Symbol,CIK,Taxonomy,Concept,Unit,Start,End,Value,Form,FY,FP,Filed,Accession,Frame\n")?;
-    let mut escritor_f = BufWriter::new(File::create(&cfg.fundamentales.salida)?);
+    let mut escritor_f = Atomico::crear(&cfg.fundamentales.salida)?;
     let columnas: Vec<&str> = cfg.fundamentales.metricas.iter().map(|m| m.nombre.as_str()).collect();
     writeln!(escritor_f, "Symbol,CIK,PeriodEnd,PeriodType,{}", columnas.join(","))?;
 
@@ -370,8 +318,8 @@ fn main() -> Resultado<()> {
             }
         }
     }
-    escritor.flush()?;
-    escritor_f.flush()?;
+    escritor.cerrar()?;
+    escritor_f.cerrar()?;
     for h in hilos {
         let _ = h.join();
     }
@@ -391,7 +339,6 @@ fn main() -> Resultado<()> {
             println!("  {e}");
         }
     }
-    let seg = inicio.elapsed().as_secs_f64();
-    println!("Tiempo total: {}m {:.1}s", (seg / 60.0) as u64, seg % 60.0);
+    println!("Tiempo total: {}", tiempo::formato(inicio.elapsed()));
     Ok(())
 }

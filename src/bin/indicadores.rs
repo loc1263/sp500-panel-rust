@@ -5,10 +5,12 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs::File;
-use std::io::{BufWriter, Write};
+use std::io::Write;
 use std::time::Instant;
 
 use chrono::{Days, Months, NaiveDate};
+use sp500_precios::comun::salida::Atomico;
+use sp500_precios::comun::tiempo;
 use sp500_precios::{cargar_config, Config, Resultado};
 
 #[derive(Clone, Copy)]
@@ -431,7 +433,7 @@ fn main() -> Resultado<()> {
     let splits = leer_splits(&cfg)?;
     let (portadas, balances) = leer_acciones(&cfg)?;
 
-    let mut escritor = BufWriter::new(File::create(&ind.salida)?);
+    let mut escritor = Atomico::crear(&ind.salida)?;
     let nombres: Vec<&str> = COLUMNAS.iter().map(|c| c.0).collect();
     writeln!(escritor, "Symbol,PeriodEnd,FiscalPeriod,{}", nombres.join(","))?;
     let mut valoraciones: Vec<(String, Vec<String>, Vec<(String, Option<f64>, Fmt)>)> = Vec::new();
@@ -499,12 +501,12 @@ fn main() -> Resultado<()> {
         ];
         valoraciones.push((simbolo.clone(), cabecera, campos));
     }
-    escritor.flush()?;
+    escritor.cerrar()?;
 
     let Some((_, _, primero)) = valoraciones.first() else {
         return Err("sin datos para la valoración".into());
     };
-    let mut escritor_v = BufWriter::new(File::create(&ind.salida_valoracion)?);
+    let mut escritor_v = Atomico::crear(&ind.salida_valoracion)?;
     let nombres_v: Vec<&str> = primero.iter().map(|c| c.0.as_str()).collect();
     writeln!(escritor_v, "Symbol,PriceDate,PeriodEnd,SharesCheck,{}", nombres_v.join(","))?;
     for (_, cabecera, campos) in &valoraciones {
@@ -514,12 +516,11 @@ fn main() -> Resultado<()> {
         }
         writeln!(escritor_v, "{linea}")?;
     }
-    escritor_v.flush()?;
+    escritor_v.cerrar()?;
 
     println!("{n_periodos} períodos de {} símbolos guardados en {}", grupos.len(), ind.salida);
     println!("{} valoraciones guardadas en {}", valoraciones.len(), ind.salida_valoracion);
-    let seg = inicio.elapsed().as_secs_f64();
-    println!("Tiempo total: {}m {:.1}s", (seg / 60.0) as u64, seg % 60.0);
+    println!("Tiempo total: {}", tiempo::formato(inicio.elapsed()));
     Ok(())
 }
 

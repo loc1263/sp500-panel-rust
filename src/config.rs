@@ -39,6 +39,7 @@ pub struct Precios {
     pub hilos: usize,
     pub reintentos: u32,
     pub espera_reintento_ms: u64,
+    pub intervalo_ms: u64,
     pub timeout_s: u64,
     pub decimales: usize,
     pub salida: String,

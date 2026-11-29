@@ -4,16 +4,18 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::fs::File;
-use std::io::{BufWriter, Write as _};
+use std::io::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use chrono::DateTime;
 use reqwest::blocking::Client;
 use serde::Deserialize;
+use sp500_precios::comun::http::Http;
+use sp500_precios::comun::salida::Atomico;
+use sp500_precios::comun::tiempo;
 use sp500_precios::{cargar_config, obtener_simbolos, Config, Resultado};
 
 #[derive(Deserialize)]
@@ -138,30 +140,20 @@ fn descargar(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<Descarg
     Ok(Descarga { precios: salida, splits: texto_splits, n_splits: splits.len() })
 }
 
-fn descargar_con_reintentos(cliente: &Client, cfg: &Config, simbolo: &str) -> Resultado<Descarga> {
-    let mut ultimo = None;
-    for intento in 1..=cfg.precios.reintentos {
-        match descargar(cliente, cfg, simbolo) {
-            Ok(f) => return Ok(f),
-            Err(e) => {
-                ultimo = Some(e);
-                thread::sleep(Duration::from_millis(cfg.precios.espera_reintento_ms * intento as u64));
-            }
-        }
-    }
-    Err(ultimo.unwrap())
-}
-
 fn main() -> Resultado<()> {
     let inicio = Instant::now();
     let (cfg, _) = cargar_config()?;
     let cfg = Arc::new(cfg);
-    let cliente = Client::builder()
-        .user_agent(&cfg.precios.user_agent)
-        .timeout(Duration::from_secs(cfg.precios.timeout_s))
-        .build()?;
+    let p = &cfg.precios;
+    let http = Arc::new(Http::nuevo(
+        &p.user_agent,
+        p.timeout_s,
+        p.intervalo_ms,
+        p.reintentos,
+        p.espera_reintento_ms,
+    )?);
 
-    let simbolos = Arc::new(obtener_simbolos(&cliente, &cfg.general.url_constituyentes)?);
+    let simbolos = Arc::new(obtener_simbolos(&Client::new(), &cfg.general.url_constituyentes)?);
     let total = simbolos.len();
     println!("{total} símbolos del S&P 500");
 
@@ -170,12 +162,12 @@ fn main() -> Resultado<()> {
 
     let hilos: Vec<_> = (0..cfg.precios.hilos)
         .map(|_| {
-            let (cliente, cfg, simbolos, siguiente, tx) =
-                (cliente.clone(), cfg.clone(), simbolos.clone(), siguiente.clone(), tx.clone());
+            let (http, cfg, simbolos, siguiente, tx) =
+                (http.clone(), cfg.clone(), simbolos.clone(), siguiente.clone(), tx.clone());
             thread::spawn(move || loop {
                 let i = siguiente.fetch_add(1, Ordering::SeqCst);
                 let Some(s) = simbolos.get(i) else { break };
-                let r = descargar_con_reintentos(&cliente, &cfg, s);
+                let r = http.reintentar(|c| descargar(c, &cfg, s));
                 if tx.send((s.clone(), r)).is_err() {
                     break;
                 }
@@ -203,9 +195,9 @@ fn main() -> Resultado<()> {
     }
 
     resultados.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut escritor = BufWriter::with_capacity(1 << 20, File::create(&cfg.precios.salida)?);
+    let mut escritor = Atomico::crear(&cfg.precios.salida)?;
     escritor.write_all(b"Symbol,Date,Open,High,Low,Close,AdjClose,Volume\n")?;
-    let mut escritor_s = BufWriter::new(File::create(&cfg.precios.salida_splits)?);
+    let mut escritor_s = Atomico::crear(&cfg.precios.salida_splits)?;
     escritor_s.write_all(b"Symbol,Date,Numerator,Denominator\n")?;
     let mut n = 0;
     let mut n_splits = 0;
@@ -215,8 +207,8 @@ fn main() -> Resultado<()> {
         n += d.precios.bytes().filter(|&b| b == b'\n').count();
         n_splits += d.n_splits;
     }
-    escritor.flush()?;
-    escritor_s.flush()?;
+    escritor.cerrar()?;
+    escritor_s.cerrar()?;
 
     println!("{n} filas de {} símbolos guardadas en {}", resultados.len(), cfg.precios.salida);
     println!("{n_splits} splits guardados en {}", cfg.precios.salida_splits);
@@ -224,7 +216,6 @@ fn main() -> Resultado<()> {
         fallidos.sort();
         println!("Fallaron {}: {}", fallidos.len(), fallidos.join(", "));
     }
-    let seg = inicio.elapsed().as_secs_f64();
-    println!("Tiempo total: {}m {:.1}s", (seg / 60.0) as u64, seg % 60.0);
+    println!("Tiempo total: {}", tiempo::formato(inicio.elapsed()));
     Ok(())
 }
