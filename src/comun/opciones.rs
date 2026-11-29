@@ -35,3 +35,29 @@ impl Opciones {
         Ok((posicionales, o))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn separa_etapas_y_opciones() {
+        let (etapas, o) =
+            Opciones::desde_args(&args(&["precios", "--simbolos", "aapl, msft", "--limite", "5", "sec"])).unwrap();
+        assert_eq!(etapas, ["precios", "sec"]);
+        assert_eq!(o.simbolos, Some(vec!["AAPL".to_string(), "MSFT".to_string()]));
+        assert_eq!(o.limite, Some(5));
+        assert_eq!(o.anios, None);
+    }
+
+    #[test]
+    fn rechaza_opciones_invalidas() {
+        assert!(Opciones::desde_args(&args(&["--desconocida", "1"])).is_err());
+        assert!(Opciones::desde_args(&args(&["--limite"])).is_err());
+        assert!(Opciones::desde_args(&args(&["--anios", "x"])).is_err());
+    }
+}

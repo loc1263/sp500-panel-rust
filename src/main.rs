@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use sp500_precios::comun::opciones::Opciones;
-use sp500_precios::{cargar_config, precios, sec, Resultado};
+use sp500_precios::{cargar_config, indicadores, precios, sec, Resultado};
 
 fn main() -> Resultado<()> {
     let (cfg, args) = cargar_config()?;
@@ -15,6 +15,7 @@ fn main() -> Resultado<()> {
         match etapa.as_str() {
             "precios" => precios::ejecutar(&cfg, &opciones)?,
             "sec" => sec::ejecutar(&cfg, &opciones)?,
+            "indicadores" => indicadores::ejecutar(&cfg, &opciones)?,
             otra => return Err(format!("etapa desconocida: {otra}").into()),
         };
     }

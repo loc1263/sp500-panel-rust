@@ -90,3 +90,49 @@ pub fn tabla(simbolo: &str, cik: u64, datos: &CompanyFacts, cfg: &Config, corte:
     }
     (salida, n)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hecho(start: Option<&str>, end: &str, val: serde_json::Value, form: &str, filed: &str, accn: &str) -> Hecho {
+        Hecho {
+            start: start.map(String::from),
+            end: end.to_string(),
+            val,
+            accn: accn.to_string(),
+            fy: None,
+            fp: None,
+            form: form.to_string(),
+            filed: filed.to_string(),
+            frame: None,
+        }
+    }
+
+    #[test]
+    fn ultimos_conserva_la_version_mas_reciente() {
+        let formularios = vec!["10-K".to_string(), "10-Q".to_string()];
+        let hechos = vec![
+            hecho(Some("2023-01-01"), "2023-12-31", 100.into(), "10-K", "2024-02-01", "A1"),
+            hecho(Some("2023-01-01"), "2023-12-31", 110.into(), "10-K", "2025-02-01", "A2"),
+            hecho(Some("2023-01-01"), "2023-12-31", 999.into(), "8-K", "2026-01-01", "A3"),
+            hecho(Some("2023-01-01"), "2023-12-31", "texto".into(), "10-K", "2026-01-01", "A4"),
+            hecho(Some("2020-01-01"), "2020-12-31", 1.into(), "10-K", "2021-02-01", "A5"),
+        ];
+        let r = ultimos(&hechos, &formularios, "2022-01-01");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].val, 110);
+    }
+
+    #[test]
+    fn periodo_se_clasifica_por_duracion() {
+        let cfg: Config = toml::from_str(include_str!("../../config.toml")).unwrap();
+        let f = &cfg.fundamentales;
+        let nombre = |ini, fin| periodo(f, ini, fin, "%Y-%m-%d").map(|i| f.periodos[i].nombre.as_str());
+        assert_eq!(nombre("2023-01-01", "2023-03-31"), Some("Q"));
+        assert_eq!(nombre("2023-01-01", "2023-06-30"), Some("6M"));
+        assert_eq!(nombre("2023-01-01", "2023-09-30"), Some("9M"));
+        assert_eq!(nombre("2023-01-01", "2023-12-31"), Some("FY"));
+        assert_eq!(nombre("2023-01-01", "2023-02-15"), None);
+    }
+}

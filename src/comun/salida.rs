@@ -57,3 +57,36 @@ impl Drop for Atomico {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ruta(nombre: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("sp500_{}_{nombre}", std::process::id()))
+    }
+
+    #[test]
+    fn el_destino_aparece_solo_al_cerrar() {
+        let destino = ruta("cerrar.csv");
+        let mut a = Atomico::crear(&destino).unwrap();
+        a.write_all(b"a,b\n").unwrap();
+        assert!(!destino.exists());
+        a.cerrar().unwrap();
+        assert_eq!(fs::read_to_string(&destino).unwrap(), "a,b\n");
+        fs::remove_file(&destino).unwrap();
+    }
+
+    #[test]
+    fn sin_cerrar_se_conserva_el_destino_anterior() {
+        let destino = ruta("previo.csv");
+        fs::write(&destino, "anterior").unwrap();
+        {
+            let mut a = Atomico::crear(&destino).unwrap();
+            a.write_all(b"nuevo").unwrap();
+        }
+        assert_eq!(fs::read_to_string(&destino).unwrap(), "anterior");
+        assert!(!ruta("previo.csv.part").exists());
+        fs::remove_file(&destino).unwrap();
+    }
+}

@@ -139,3 +139,18 @@ pub fn cargar_config() -> Resultado<(Config, Vec<String>)> {
         .map_err(|e| format!("configuración inválida en {}: {e}", ruta.display()))?;
     Ok((config, resto))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_toml_del_proyecto_es_valido() {
+        let cfg: Config = toml::from_str(include_str!("../config.toml")).expect("config.toml inválido");
+        let periodos: Vec<&str> = cfg.fundamentales.periodos.iter().map(|p| p.nombre.as_str()).collect();
+        for pos in &cfg.indicadores.posiciones {
+            assert!(periodos.contains(&pos.periodo.as_str()), "posición sin período: {}", pos.periodo);
+        }
+        assert_eq!(cfg.indicadores.posiciones.last().map(|p| p.dias_antes), Some(0));
+    }
+}
